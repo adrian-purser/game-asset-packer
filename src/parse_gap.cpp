@@ -36,6 +36,7 @@
 #define GAPCMD_FILE							"file"
 #define GAPCMD_COLOURMAP				"colourmap"
 #define GAPCMD_SOUNDSAMPLE			"soundsample"
+#define GAPCMD_META							"meta"
 
 using namespace std::literals::string_literals;
 
@@ -219,6 +220,7 @@ ParserGAP::parse_line(std::string_view line,int line_number)
 		case ade::hash::hash_ascii_string_as_lower(GAPCMD_FILE) :						result = command_file(line_number,cmd); 					break;
 		case ade::hash::hash_ascii_string_as_lower(GAPCMD_COLOURMAP) :			result = command_colourmap(line_number,cmd); 			break;
 		case ade::hash::hash_ascii_string_as_lower(GAPCMD_SOUNDSAMPLE) :		result = command_soundsample(line_number,cmd); 		break;
+		case ade::hash::hash_ascii_string_as_lower(GAPCMD_META) :						result = command_meta(line_number,cmd); 					break;
 
 		default :
 			std::cerr << "GAP: Unknown command '" << cmd.command << "'\n";
@@ -235,6 +237,23 @@ ParserGAP::enumerate_exports(std::function<bool(const gap::exporter::ExportInfo 
 	for(const auto & exportinfo : m_export_info)
 		if(!callback(exportinfo))
 			break;
+}
+
+int
+ParserGAP::command_meta(int line_number, const CommandLine & command)
+{
+	for(const auto & [key,value] : command.args)
+	{
+		auto hash = ade::hash::hash_ascii_string_as_lower(key.c_str(),key.size());
+		switch(hash)
+		{
+			case ade::hash::hash_ascii_string_as_lower("version") 		:	m_p_assets->set_version(std::strtol(value.c_str(),nullptr,10)); break;
+			default :
+				// TODO: Warning - unknown arg
+				break;
+		}
+	}
+	return 0;
 }
 
 int

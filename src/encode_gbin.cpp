@@ -88,6 +88,8 @@ encode_header(	std::vector<std::uint8_t> & 	data,
 	fourcc_append("GBIN",data);
 	data.push_back(HEADER_SIZE);
 	data.push_back(flags);
+
+	// ----- File Format Version -----
 	data.push_back(VERSION[0]);
 	data.push_back(VERSION[1]);
 
@@ -98,9 +100,14 @@ encode_header(	std::vector<std::uint8_t> & 	data,
 	for(int i=0;i<12;++i)
 		data.push_back( std::cmp_less(i, name.size()) ? name[i] : 0);
 
+	// ----- Asset Version -----
+	auto version = assets.version();
+	data.push_back(version & 0xFF);
+	data.push_back((version >> 8) & 0xFF);
+
 	// ----- Reserved Fields -----
-	fourcc_append("xxxx",data);
-	fourcc_append("xxxx",data);
+	for(int i=0;i<6;++i)
+		data.push_back(0);
 
 }
 

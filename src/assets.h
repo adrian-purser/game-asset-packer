@@ -83,6 +83,8 @@ private:
 	std::vector<std::unique_ptr<gap::sound::SoundSample>>		m_sound_samples;
 	std::string 																						m_last_error;
 
+	uint16_t																								m_version = 0;
+
 	int			m_most_recent_tileset = -1;
 
 public:
@@ -90,6 +92,9 @@ public:
 	Assets(const Assets &) = delete;
 	Assets & operator=(const Assets &) = delete;
 
+	void									set_version(uint16_t version) {m_version = version;}
+	uint16_t							version() const 							{return m_version;}
+	
 	int										add_source_image(std::unique_ptr<gap::image::SourceImage> p_image);
 	int										add_image(gap::image::Image & image);
 	int										add_image_sequence( std::string_view name, int mode );
