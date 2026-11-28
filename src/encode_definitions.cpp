@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <format>
 #include <iostream>
+#include <ranges>
 #include "encode_definitions.h"
 
 namespace gap
@@ -123,6 +124,8 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 				for(auto [num,nam] : images)
 				{
 					std::transform(begin(nam),end(nam),begin(nam),::toupper);
+					// Replace hyphens with underscore since C++ does not support hyphens in identifiers.
+					std::ranges::replace(nam,'-','_');
 					definitions.append(std::format("\t{:24} = {},\n",nam,num));
 				}
 				definitions.append("};\n\n");
@@ -151,6 +154,7 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 			for(auto & [num,name] : sequences)
 			{
 				std::transform(begin(name),end(name),begin(name),::toupper);
+				std::ranges::replace(name,'-','_');
 				definitions.append(std::format("\t{:24} = {},\n",name,num));
 			}
 			definitions.append("};\n} // namespace sequence\n\n");
@@ -167,7 +171,7 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 		{
 			std::string nam = tileset.name;
 			std::transform(begin(nam),end(nam),begin(nam),::toupper);
-			std::replace(begin(nam),end(nam),'-','_');
+			std::ranges::replace(nam,'-','_');
 			definitions.append(std::format("\t{:24} = {},\n",nam,tileset.id));
 			return true;
 		});
@@ -182,7 +186,7 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 		{
 			std::string nam = sample.name;
 			std::transform(begin(nam),end(nam),begin(nam),::toupper);
-			std::replace(begin(nam),end(nam),'-','_');
+			std::ranges::replace(nam,'-','_');
 			if(id == 0)
 				definitions.append("namespace soundsamples\n{\n\nenum\n{\n");
 			definitions.append(std::format("\t{:24} = {},\n",nam,id));

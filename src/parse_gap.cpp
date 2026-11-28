@@ -249,7 +249,7 @@ ParserGAP::command_meta(int line_number, const CommandLine & command)
 		{
 			case ade::hash::hash_ascii_string_as_lower("version") 		:	m_p_assets->set_version(std::strtol(value.c_str(),nullptr,10)); break;
 			default :
-				// TODO: Warning - unknown arg
+				on_warning(line_number, std::format("META command - unknown argument '{}'", key));
 				break;
 		}
 	}
@@ -271,7 +271,7 @@ ParserGAP::command_loadimage(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("src") 		:	src 		= value; break;
 			case ade::hash::hash_ascii_string_as_lower("format") 	:	format 	= value; break;
 			default :
-				// TODO: Warning - unknown arg
+				on_warning(line_number, std::format("LOADIMAGE command - unknown argument '{}'", key));
 				break;
 		}
 	}
@@ -315,7 +315,7 @@ ParserGAP::command_imagegroup(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("name") 		:	name	= value; 	break;
 
 			default :
-				// TODO: Warning - unknown arg
+				on_warning(line_number, std::format("IMAGEGROUP command - unknown argument '{}'", key));
 				break;
 		}
 	}
@@ -331,9 +331,11 @@ ParserGAP::command_imagegroup(int line_number, const CommandLine & command)
 }
 
 int
-ParserGAP::command_image(int /*line_number*/, const CommandLine & command)
+ParserGAP::command_image(int line_number, const CommandLine & command)
 {
 	//TODO: Add 'scale' parameters
+
+	assert(m_p_assets != nullptr);
 
 	gap::image::Image	image;
 
@@ -348,6 +350,7 @@ ParserGAP::command_image(int /*line_number*/, const CommandLine & command)
 	float		angle_from					= 0.0f;
 	float		angle_to						= 0.0f;
 
+	image.pixel_format = m_p_assets->get_target_pixelformat(m_current_source_image);
 
 
 	for(const auto & [key,value] : command.args)
@@ -391,7 +394,7 @@ ParserGAP::command_image(int /*line_number*/, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("count")				: count						=	std::strtol(value.c_str(),nullptr,10); 	break;
 
 			default :
-				// TODO: Warning - unknown arg
+				on_warning(line_number, std::format("IMAGE command - unknown argument '{}'", key));
 				break;
 		}
 	}
@@ -448,6 +451,8 @@ ParserGAP::command_image(int /*line_number*/, const CommandLine & command)
 int
 ParserGAP::command_imagearray(int line_number, const CommandLine & command)
 {
+	assert(m_p_assets != nullptr);
+
 	int 				x 			= 0;
 	int 				y 			= 0;
 	int 				width 	= 0;
@@ -458,7 +463,7 @@ ParserGAP::command_imagearray(int line_number, const CommandLine & command)
 	int 				yorigin	= 0;
 	bool				hflip		= false;
 	bool				vflip		= false;
-	uint8_t 		format 	= 0;
+	uint8_t 		format 	= m_p_assets->get_target_pixelformat(m_current_source_image);;
 	std::string	name;
 
 	for(const auto & [key,value] : command.args)
@@ -490,7 +495,7 @@ ParserGAP::command_imagearray(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("vflip")		:	vflip			= !!std::strtol(value.c_str(),nullptr,10);	break;
 			case ade::hash::hash_ascii_string_as_lower("name") 		:	name 			= value; break;
 			default :
-				// TODO: Warning - unknown arg
+				on_warning(line_number, std::format("IMAGEARRAY command - unknown argument '{}'", key));
 				break;
 		}
 	}
@@ -548,7 +553,7 @@ ParserGAP::command_imagesequence(int line_number, const CommandLine & command)
 															}
 															break;
 			default :
-				// TODO(Ade): Warning - unknown arg
+				on_warning(line_number, std::format("IMAGESEQUENCE command - unknown argument '{}'", key));
 				break;
 		}
 	}
@@ -588,7 +593,7 @@ ParserGAP::command_imageframe(int line_number, const CommandLine & command)
 			case HASH("count") 		: count 	= lcvalue == "all" ? -1 : std::strtol(value.c_str(),nullptr,10); break;
 
 			default :
-				// TODO(Ade): Warning - unknown arg
+				on_warning(line_number, std::format("IMAGEFRAME command - unknown argument '{}'", key));
 				break;
 		}
 	}
@@ -622,7 +627,7 @@ ParserGAP::command_tileset(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("format")	:	tileset.pixel_format 	= gap::image::parse_pixelformat_name(value); break;
 			case ade::hash::hash_ascii_string_as_lower("name") 		:	tileset.name 					= value; break;
 			default :
-				// TODO: Warning - unknown arg
+				on_warning(line_number, std::format("TILESET command - unknown argument '{}'", key));
 				break;
 		}
 	}
@@ -681,7 +686,7 @@ ParserGAP::command_tile(int line_number, const CommandLine & command)
 				break;
 
 			default :
-				// TODO: Warning - unknown arg
+				on_warning(line_number, std::format("TILE command - unknown argument '{}'", key));
 				break;
 		}
 	}
@@ -737,7 +742,7 @@ ParserGAP::command_tilearray(int line_number, const CommandLine & command)
 				break;
 
 			default :
-				// TODO: Warning - unknown arg
+				on_warning(line_number, std::format("TILEARRAY command - unknown argument '{}'", key));
 				break;
 		}
 	}
@@ -840,7 +845,7 @@ ParserGAP::command_file(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("name") 	:	fileinfo.name 				= value; break;
 			case ade::hash::hash_ascii_string_as_lower("type") 	:	fileinfo.type 				= ade::hash::fourcc(value.c_str(),value.size()); break;
 			default :
-				// TODO: Warning - unknown arg
+				on_warning(line_number, std::format("FILE command - unknown argument '{}'", key));
 				break;
 		}
 	}
@@ -896,7 +901,7 @@ ParserGAP::command_colourmap(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("src") 	:	src 	= value; break;
 			case ade::hash::hash_ascii_string_as_lower("name") 	:	name	= value; break;
 			default :
-				// TODO: Warning - unknown arg
+				on_warning(line_number, std::format("COLOURMAP command - unknown argument '{}'", key));
 				break;
 		}
 	}
@@ -947,7 +952,7 @@ ParserGAP::command_loadtilemap(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("src") 		:	src 	= value; break;
 			case ade::hash::hash_ascii_string_as_lower("type") 		:	type 	= value; break;
 			default :
-				// TODO: Warning - unknown arg
+				on_warning(line_number, std::format("LOADTILEMAP command - unknown argument '{}'", key));
 				break;
 		}
 	}
@@ -1014,7 +1019,7 @@ ParserGAP::command_tilemap(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("tilesize") 		:	tilesize 	= std::strtol(value.c_str(),nullptr,10); 	break;
 			case ade::hash::hash_ascii_string_as_lower("layer") 			:	layer_id 	= std::strtol(value.c_str(),nullptr,10); 	break;
 			default :
-				// TODO: Warning - unknown arg
+				on_warning(line_number, std::format("TILEMAP command - unknown argument '{}'", key));
 				break;
 		}
 	}
@@ -1133,7 +1138,7 @@ ParserGAP::command_soundsample(int line_number,const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("srcrate") 		:	srcrate		= std::strtol(value.c_str(),nullptr,10); 	break;
 			case ade::hash::hash_ascii_string_as_lower("rate") 				:	rate			= std::strtol(value.c_str(),nullptr,10); 	break;
 			default :
-				// TODO: Warning - unknown arg
+				on_warning(line_number, std::format("SOUNDSAMPLE command - unknown argument '{}'", key));
 				break;
 		}
 	}

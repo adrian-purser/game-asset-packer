@@ -92,7 +92,7 @@ load(const std::string & filename,gap::FileSystem & filesystem)
 		case 2 : 	pixelformat	= gap::image::pixelformat::AL88;		 break;
 		case 3 : 	pixelformat	= gap::image::pixelformat::RGB888;	 break;
 		case 4 : 	pixelformat	= gap::image::pixelformat::ARGB8888; break;
-		default :	pixelformat	= 0;
+		default :	pixelformat	= gap::image::pixelformat::ARGB8888; break;
 	}
 
 	//TODO(Ade): Change SourceImage to take a span instead of a raw pointer.
