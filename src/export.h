@@ -41,8 +41,8 @@ struct ExportInfo
 	std::string			filename;
 	std::string			name;
 	std::string			section;			// For C or C++ arrays/vectors, the linker secion they should be assigned to.
-	int							type;
-	int							format;
+	int							type		= TYPE_UNKNOWN;
+	int							format	= FORMAT_UNKNOWN;
 };
 
 int		export_assets(gap::assets::Assets & assets,const gap::exporter::ExportInfo & info,const gap::Configuration & config);

@@ -29,6 +29,7 @@ GAPErrorCategory::message(int ev) const
 		case	gap::error::failed :							return "Operation Failed";
 		case	gap::error::invalid_operation :		return "Invalid Operation";
 		case	gap::error::invalid_argument :		return "Invalid Argument";
+		case	gap::error::no_image_group :			return "No Image Group";
 	}
 	return "(Unknown Error!)";
 }

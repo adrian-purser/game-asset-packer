@@ -49,15 +49,17 @@ build(const gap::Configuration & config, gap::FileSystem & filesystem)
 //	std::cout << source << std::endl;
 //	p_assets->dump();
 
+	int error_count = 0;
 	parser.enumerate_exports([&](const auto & exportinfo)->bool
 		{
 			std::cout << "EXPORT: " << exportinfo.filename << " type:" << exportinfo.type << " format:" << exportinfo.format << std::endl;
-			export_assets(*(p_assets.get()),exportinfo,config);
+			if(export_assets(*(p_assets.get()),exportinfo,config))
+				++error_count;
 			return true;
 		});
 
 	std::cout << "Finished\n";
-	return 0;
+	return error_count > 0 ? -1 : 0;
 }
 
 } // namespace gap

@@ -11,6 +11,7 @@
 #include <iostream>
 #include <utility>
 #include <format>
+#include <expected>
 #include "assets.h"
 #include "utility/format.h"
 
@@ -40,11 +41,11 @@ Assets::add_image_group( std::string_view name, int base)
 	return index;
 }
 
-int
+std::expected<int, std::error_code>
 Assets::add_image(gap::image::Image & image)
 {
 	if(m_image_groups.empty())
-		return -1;
+		return std::unexpected(gap::error::no_image_group);
 
 	auto & group = m_image_groups.back();
 	int index = group.images.size();

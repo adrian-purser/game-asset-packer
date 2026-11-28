@@ -285,10 +285,10 @@ ParserGAP::command_loadimage(int line_number, const CommandLine & command)
 
 	if(!format.empty())
 	{
-		auto pf = gap::image::parse_pixelformat_name(format);
-		if(pf == 0)
-			return on_error(line_number,std::string("Unknown Pixel Format! - ") + format);
-		p_image->set_target_pixelformat(pf);
+		if(auto pf = gap::image::parse_pixelformat_name(format))
+			p_image->set_target_pixelformat(pf.value());
+		else
+			return on_error(line_number,std::string("[loadimage] Unknown Pixel Format! - ") + format);
 	}
 
 	m_current_source_image = m_p_assets->add_source_image(std::move(p_image));
@@ -352,28 +352,28 @@ ParserGAP::command_image(int line_number, const CommandLine & command)
 
 	image.pixel_format = m_p_assets->get_target_pixelformat(m_current_source_image);
 
-
 	for(const auto & [key,value] : command.args)
 	{
+		auto intval = std::strtol(value.c_str(),nullptr,10);
 		auto hash = ade::hash::hash_ascii_string_as_lower(key.c_str(),key.size());
 		switch(hash)
 		{
-			case ade::hash::hash_ascii_string_as_lower("x") 					:	image.x 				= std::strtol(value.c_str(),nullptr,10); 	break;
-			case ade::hash::hash_ascii_string_as_lower("y") 					:	image.y 				= std::strtol(value.c_str(),nullptr,10); 	break;
+			case ade::hash::hash_ascii_string_as_lower("x") 					:	image.x 				= intval; 	break;
+			case ade::hash::hash_ascii_string_as_lower("y") 					:	image.y 				= intval; 	break;
 			case ade::hash::hash_ascii_string_as_lower("w") 					:
-			case ade::hash::hash_ascii_string_as_lower("width") 			:	image.width			= std::strtol(value.c_str(),nullptr,10); 	b_width = true; break;
+			case ade::hash::hash_ascii_string_as_lower("width") 			:	image.width			= intval; 	b_width = true; break;
 			case ade::hash::hash_ascii_string_as_lower("h") 					:
-			case ade::hash::hash_ascii_string_as_lower("height")			:	image.height		= std::strtol(value.c_str(),nullptr,10); 	b_height = true; break;
+			case ade::hash::hash_ascii_string_as_lower("height")			:	image.height		= intval; 	b_height = true; break;
 			case ade::hash::hash_ascii_string_as_lower("xo") 					:
-			case ade::hash::hash_ascii_string_as_lower("xorigin")			:	image.x_origin	= std::strtol(value.c_str(),nullptr,10); 	break;
+			case ade::hash::hash_ascii_string_as_lower("xorigin")			:	image.x_origin	= intval; 	break;
 			case ade::hash::hash_ascii_string_as_lower("yo") 					:
-			case ade::hash::hash_ascii_string_as_lower("yorigin")			:	image.y_origin	= std::strtol(value.c_str(),nullptr,10); 	break;
+			case ade::hash::hash_ascii_string_as_lower("yorigin")			:	image.y_origin	= intval; 	break;
 
 			case ade::hash::hash_ascii_string_as_lower("hf") 					:
-			case ade::hash::hash_ascii_string_as_lower("hflip")				:	image.b_hflip		= !!std::strtol(value.c_str(),nullptr,10);	break;
+			case ade::hash::hash_ascii_string_as_lower("hflip")				:	image.b_hflip		= value.empty() || (intval != 0); 	break; //!!std::strtol(value.c_str(),nullptr,10);	break;
 
 			case ade::hash::hash_ascii_string_as_lower("vf") 					:
-			case ade::hash::hash_ascii_string_as_lower("vflip")				:	image.b_vflip		= !!std::strtol(value.c_str(),nullptr,10);	break;
+			case ade::hash::hash_ascii_string_as_lower("vflip")				:	image.b_vflip		= value.empty() || (intval != 0); 	break; //!!std::strtol(value.c_str(),nullptr,10);	break;
 
 			case ade::hash::hash_ascii_string_as_lower("angle") 			:
 			case ade::hash::hash_ascii_string_as_lower("rotate")			:	image.angle			= std::strtof(value.c_str(),nullptr); b_have_angle = true;	break;
@@ -388,7 +388,9 @@ ParserGAP::command_image(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("rotate-to")		:	angle_to 				= std::strtof(value.c_str(),nullptr); b_have_angle_to=true;	break;
 
 			case ade::hash::hash_ascii_string_as_lower("pf") 					:
-			case ade::hash::hash_ascii_string_as_lower("format")			:	image.pixel_format = gap::image::parse_pixelformat_name(value); break;
+			case ade::hash::hash_ascii_string_as_lower("format")			:	if(auto pf = gap::image::parse_pixelformat_name(value)) image.pixel_format = pf.value();
+																																	else return on_error(line_number,std::format("[image] Unknown Pixel Format! - {}",value));
+																																	break;
 			case ade::hash::hash_ascii_string_as_lower("name") 				:	image.name 			= value; break;
 
 			case ade::hash::hash_ascii_string_as_lower("count")				: count						=	std::strtol(value.c_str(),nullptr,10); 	break;
@@ -402,21 +404,39 @@ ParserGAP::command_image(int line_number, const CommandLine & command)
 	//---------------------------------------------------------------------------
 	//	VALIDATE AND UPDATE PARAMETERS
 	//---------------------------------------------------------------------------
-
-	if(!b_width && (image.width == 0))
-		image.width = m_p_assets->source_image_width(m_current_source_image) - image.x;
-
-	if(!b_height && (image.height == 0))
-		image.height = m_p_assets->source_image_height(m_current_source_image) - image.y;
+	auto source_width 	= m_p_assets->source_image_width(m_current_source_image);
+	auto source_height	= m_p_assets->source_image_width(m_current_source_image);
 
 	image.source_image	= m_current_source_image;
 
-	if(image.pixel_format == 0)
+	// ----- Validate WIDTH -----
+	if(b_width) // Was width specified?
+	{
+		if((image.x + image.width) < source_width)	
+			return on_error(line_number,std::format("[image] invalid WIDTH argument, exceeds source width! - {}",image.width));
+	}
+	else if(image.width == 0)
+		image.width = m_p_assets->source_image_width(m_current_source_image) - image.x;
+
+	if(image.width < 0)	
+		return on_error(line_number,std::format("[image] invalid WIDTH argument, negative! - {}",image.width));
+
+	// ----- Validate HEIGHT -----
+	if(b_height)	// Was height specified?
+	{
+		if((image.y + image.height) < source_height)	return on_error(line_number,std::format("[image] invalid HEIGHT argument, exceeds source height! - {}",image.height));
+	}
+	else if(image.height == 0)
+		image.height = m_p_assets->source_image_height(m_current_source_image) - image.y;
+
+	if(image.height < 0)
+		return on_error(line_number,std::format("[image] invalid HEIGHT argument, negative! - {}",image.height));
+
+	// ----- Pixel Format -----
+	if(image.pixel_format == gap::image::pixelformat::UNKNOWN)
 		image.pixel_format = m_p_assets->get_target_pixelformat(m_current_source_image);
 
-	if((image.width <= 0) || (image.height <= 0))
-		return 0;
-
+	// ----- Angle -----
 	if(!b_have_angle && b_have_angle_from)
 			image.angle = angle_from;
 
@@ -424,7 +444,10 @@ ParserGAP::command_image(int line_number, const CommandLine & command)
 	//	CREATE IMAGE/S
 	//---------------------------------------------------------------------------
 	if(count == 1)
-		m_p_assets->add_image(image);
+	{
+		if(const auto expect_index = m_p_assets->add_image(image); !expect_index.has_value())
+			return on_error(line_number, std::format("[image:single] Failed to add image '{}'! - {}", image.name, expect_index.error().message()));
+	}
 	else
 	{
 		std::string name = image.name;
@@ -440,7 +463,12 @@ ParserGAP::command_image(int line_number, const CommandLine & command)
 		{
 			if(!name.empty())
 				image.name = std::format("{}-{:03}",name,i);
-			m_p_assets->add_image(image);
+	
+			if(const auto expect_index = m_p_assets->add_image(image); !expect_index.has_value())
+				return on_error(line_number, std::format("[image:multi] Failed to add image '{}'! - {}", image.name, expect_index.error().message()));
+
+			//if(m_p_assets->add_image(image))
+			//	return on_error(line_number, "[image:multi] There must be an active image group when adding an image!");
 			image.angle += angle_step;
 		}
 	}
@@ -486,7 +514,6 @@ ParserGAP::command_imagearray(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("yo") 			:
 			case ade::hash::hash_ascii_string_as_lower("yorigin")	:	yorigin		= std::strtol(value.c_str(),nullptr,10); 	break;
 			case ade::hash::hash_ascii_string_as_lower("pf") 			:
-			case ade::hash::hash_ascii_string_as_lower("format")	:	format 		= gap::image::parse_pixelformat_name(value); break;
 			case ade::hash::hash_ascii_string_as_lower("hf") 			:
 			case ade::hash::hash_ascii_string_as_lower("hmirror") :
 			case ade::hash::hash_ascii_string_as_lower("hflip")		:	hflip			= !!std::strtol(value.c_str(),nullptr,10);	break;
@@ -494,6 +521,9 @@ ParserGAP::command_imagearray(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("vmirror") :
 			case ade::hash::hash_ascii_string_as_lower("vflip")		:	vflip			= !!std::strtol(value.c_str(),nullptr,10);	break;
 			case ade::hash::hash_ascii_string_as_lower("name") 		:	name 			= value; break;
+			case ade::hash::hash_ascii_string_as_lower("format")	:	if(auto pf = gap::image::parse_pixelformat_name(value)) format = pf.value();
+																															else return on_error(line_number,std::format("[imagearray] Unknown Pixel Format! - {}",value));
+																															break;
 			default :
 				on_warning(line_number, std::format("IMAGEARRAY command - unknown argument '{}'", key));
 				break;
@@ -522,7 +552,11 @@ ParserGAP::command_imagearray(int line_number, const CommandLine & command)
 			image.source_image	= m_current_source_image;
 			if(!name.empty())
 				image.name = std::format("{}_{}_{}",name,xi,yi);
-			m_p_assets->add_image(image);
+			// if(m_p_assets->add_image(image))
+			// 	return on_error(line_number, "[imagearray] There must be an active image group when adding an image!");
+			if(const auto expect_index = m_p_assets->add_image(image); !expect_index.has_value())
+				return on_error(line_number, std::format("[imagearray] Failed to add image '{}'! - {}", image.name, expect_index.error().message()));
+
 		}
 	}
 
@@ -624,7 +658,9 @@ ParserGAP::command_tileset(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("height")	:	tileset.tile_height		= std::strtol(value.c_str(),nullptr,10); 	break;
 			case ade::hash::hash_ascii_string_as_lower("id")			:	tileset.id						= std::strtol(value.c_str(),nullptr,10); 	break;
 			case ade::hash::hash_ascii_string_as_lower("pf") 			:
-			case ade::hash::hash_ascii_string_as_lower("format")	:	tileset.pixel_format 	= gap::image::parse_pixelformat_name(value); break;
+			case ade::hash::hash_ascii_string_as_lower("format")	:	if(auto pf = gap::image::parse_pixelformat_name(value)) tileset.pixel_format = pf.value();
+																															else return on_error(line_number,std::format("[tileset] Unknown Pixel Format! - {}",value));
+																															break;
 			case ade::hash::hash_ascii_string_as_lower("name") 		:	tileset.name 					= value; break;
 			default :
 				on_warning(line_number, std::format("TILESET command - unknown argument '{}'", key));
@@ -664,13 +700,14 @@ ParserGAP::command_tile(int line_number, const CommandLine & command)
 
 	for(const auto & [key,value] : command.args)
 	{
+		auto intval = std::strtol(value.c_str(),nullptr,10);
 		auto hash = ade::hash::hash_ascii_string_as_lower(key.c_str(),key.size());
 		switch(hash)
 		{
-			case ade::hash::hash_ascii_string_as_lower("x") 				:	tile.x		= std::strtol(value.c_str(),nullptr,10); 	break;
-			case ade::hash::hash_ascii_string_as_lower("y")					:	tile.y		= std::strtol(value.c_str(),nullptr,10); 	break;
-			case ade::hash::hash_ascii_string_as_lower("hflip")			:	tile.transform |= gap::tileset::FLIP_HORZ; 	break;
-			case ade::hash::hash_ascii_string_as_lower("vflip")			:	tile.transform |= gap::tileset::FLIP_VERT; 	break;
+			case ade::hash::hash_ascii_string_as_lower("x") 				:	tile.x		= intval; 	break;
+			case ade::hash::hash_ascii_string_as_lower("y")					:	tile.y		= intval; 	break;
+			case ade::hash::hash_ascii_string_as_lower("hflip")			:	if(value.empty() || (intval != 0)) tile.transform |= gap::tileset::FLIP_HORZ; 	break;
+			case ade::hash::hash_ascii_string_as_lower("vflip")			:	if(value.empty() || (intval != 0)) tile.transform |= gap::tileset::FLIP_VERT; 	break;
 			case ade::hash::hash_ascii_string_as_lower("rotate")		:
 			case ade::hash::hash_ascii_string_as_lower("rotation")	:
 				{
@@ -714,19 +751,20 @@ ParserGAP::command_tilearray(int line_number, const CommandLine & command)
 
 	for(const auto & [key,value] : command.args)
 	{
+		auto intval = std::strtol(value.c_str(),nullptr,10);
 		auto hash = ade::hash::hash_ascii_string_as_lower(key.c_str(),key.size());
 		switch(hash)
 		{
-			case ade::hash::hash_ascii_string_as_lower("x") 					:	x						= std::strtol(value.c_str(),nullptr,10); 	break;
-			case ade::hash::hash_ascii_string_as_lower("y")						:	y						= std::strtol(value.c_str(),nullptr,10); 	break;
+			case ade::hash::hash_ascii_string_as_lower("x") 					:	x						= intval; 	break;
+			case ade::hash::hash_ascii_string_as_lower("y")						:	y						= intval; 	break;
 			case ade::hash::hash_ascii_string_as_lower("width")				:
 			case ade::hash::hash_ascii_string_as_lower("tw")					:
-			case ade::hash::hash_ascii_string_as_lower("tiles-wide")	:	tiles_wide 	= std::strtol(value.c_str(),nullptr,10); 	break;
+			case ade::hash::hash_ascii_string_as_lower("tiles-wide")	:	tiles_wide 	= intval; 	break;
 			case ade::hash::hash_ascii_string_as_lower("height")			:
 			case ade::hash::hash_ascii_string_as_lower("th")					:
-			case ade::hash::hash_ascii_string_as_lower("tiles-high")	:	tiles_high 	= std::strtol(value.c_str(),nullptr,10); 	break;
-			case ade::hash::hash_ascii_string_as_lower("hflip")				:	transform |= gap::tileset::FLIP_HORZ; 	break;
-			case ade::hash::hash_ascii_string_as_lower("vflip")				:	transform |= gap::tileset::FLIP_VERT; 	break;
+			case ade::hash::hash_ascii_string_as_lower("tiles-high")	:	tiles_high 	= intval; 	break;
+			case ade::hash::hash_ascii_string_as_lower("hflip")				:	if(value.empty() || (intval != 0)) transform |= gap::tileset::FLIP_HORZ; 	break;
+			case ade::hash::hash_ascii_string_as_lower("vflip")				:	if(value.empty() || (intval != 0)) transform |= gap::tileset::FLIP_VERT; 	break;
 			case ade::hash::hash_ascii_string_as_lower("rotate")		:
 			case ade::hash::hash_ascii_string_as_lower("rotation")	:
 				{
@@ -1005,19 +1043,20 @@ ParserGAP::command_tilemap(int line_number, const CommandLine & command)
 	//---------------------------------------------------------------------------
 	for(const auto & [key,value] : command.args)
 	{
+		auto intval = std::strtol(value.c_str(),nullptr,10);
 		auto hash = ade::hash::hash_ascii_string_as_lower(key.c_str(),key.size());
 		switch(hash)
 		{
 			case ade::hash::hash_ascii_string_as_lower("name") 				:	name 			= value; break;
-			case ade::hash::hash_ascii_string_as_lower("id") 					:	id				= std::strtol(value.c_str(),nullptr,10); 	break;
-			case ade::hash::hash_ascii_string_as_lower("x") 					:	x			 		= std::strtol(value.c_str(),nullptr,10); 	break;
-			case ade::hash::hash_ascii_string_as_lower("y") 					:	y					= std::strtol(value.c_str(),nullptr,10); 	break;
-			case ade::hash::hash_ascii_string_as_lower("width") 			:	width 		= std::strtol(value.c_str(),nullptr,10); 	break;
-			case ade::hash::hash_ascii_string_as_lower("height") 			:	height		= std::strtol(value.c_str(),nullptr,10); 	break;
+			case ade::hash::hash_ascii_string_as_lower("id") 					:	id				= intval; 	break;
+			case ade::hash::hash_ascii_string_as_lower("x") 					:	x			 		= intval; 	break;
+			case ade::hash::hash_ascii_string_as_lower("y") 					:	y					= intval; 	break;
+			case ade::hash::hash_ascii_string_as_lower("width") 			:	width 		= intval; 	break;
+			case ade::hash::hash_ascii_string_as_lower("height") 			:	height		= intval; 	break;
 			case ade::hash::hash_ascii_string_as_lower("blksize") 		:	[[fallthrough]];
-			case ade::hash::hash_ascii_string_as_lower("blocksize") 	:	blocksize = std::strtol(value.c_str(),nullptr,10); 	break;
-			case ade::hash::hash_ascii_string_as_lower("tilesize") 		:	tilesize 	= std::strtol(value.c_str(),nullptr,10); 	break;
-			case ade::hash::hash_ascii_string_as_lower("layer") 			:	layer_id 	= std::strtol(value.c_str(),nullptr,10); 	break;
+			case ade::hash::hash_ascii_string_as_lower("blocksize") 	:	blocksize = intval; 	break;
+			case ade::hash::hash_ascii_string_as_lower("tilesize") 		:	tilesize 	= intval; 	break;
+			case ade::hash::hash_ascii_string_as_lower("layer") 			:	layer_id 	= intval; 	break;
 			default :
 				on_warning(line_number, std::format("TILEMAP command - unknown argument '{}'", key));
 				break;

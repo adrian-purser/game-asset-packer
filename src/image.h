@@ -16,6 +16,7 @@
 #include <string>
 #include <cmath>
 #include <utility>
+#include <optional>
 #include "filesystem.h"
 #include "utility/hash.h"
 
@@ -55,6 +56,7 @@ enum
 	A8,
 	A4,
 	I8,								//	Indexed (256 colour palette)
+	UNKNOWN = 0xFF
 };
 
 constexpr int	bytes_per_pixel(const std::uint8_t	pixel_format)
@@ -143,8 +145,8 @@ image_pixel_offset(const std::uint8_t	pixel_format,int x,int y,int stride)
 
 } // namespace pixelformat
 
-std::uint8_t 		parse_pixelformat_name(const std::string & name);
-std::string			get_pixelformat_name(std::uint8_t pixelformat);
+std::optional<uint8_t> 	parse_pixelformat_name(std::string_view name);
+std::string							get_pixelformat_name(std::uint8_t pixelformat);
 
 //=============================================================================
 //	Palette

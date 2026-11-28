@@ -10,36 +10,36 @@
 //=============================================================================
 #include <iostream>
 #include <cmath>
+#include <optional>
 #include "image.h"
 #include "adepng/adepng.h"
 
 namespace gap::image
 {
 
-std::uint8_t
-parse_pixelformat_name(const std::string & name)
+std::optional<uint8_t>
+parse_pixelformat_name(std::string_view name)
 {
-	auto hash = ade::hash::hash_ascii_string_as_lower(name.c_str(),name.size());
-	std::uint8_t pf = 0;
+	auto hash = ade::hash::hash_ascii_string_as_lower(name);
 
 	switch(hash)
 	{
-		case ade::hash::hash_ascii_string_as_lower("ARGB8888") 	:	pf = gap::image::pixelformat::ARGB8888; break;
-		case ade::hash::hash_ascii_string_as_lower("RGB888") 		:	pf = gap::image::pixelformat::RGB888; 	break;
-		case ade::hash::hash_ascii_string_as_lower("RGB565") 		:	pf = gap::image::pixelformat::RGB565; 	break;
-		case ade::hash::hash_ascii_string_as_lower("ARGB1555") 	:	pf = gap::image::pixelformat::ARGB1555; break;
-		case ade::hash::hash_ascii_string_as_lower("ARGB4444") 	:	pf = gap::image::pixelformat::ARGB4444; break;
-		case ade::hash::hash_ascii_string_as_lower("L8") 				:	pf = gap::image::pixelformat::L8; 			break;
-		case ade::hash::hash_ascii_string_as_lower("AL44") 			:	pf = gap::image::pixelformat::AL44; 		break;
-		case ade::hash::hash_ascii_string_as_lower("AL88") 			:	pf = gap::image::pixelformat::AL88;			break;
-		case ade::hash::hash_ascii_string_as_lower("L4") 				:	pf = gap::image::pixelformat::L4; 			break;
-		case ade::hash::hash_ascii_string_as_lower("A8") 				:	pf = gap::image::pixelformat::A8; 			break;
-		case ade::hash::hash_ascii_string_as_lower("A4") 				:	pf = gap::image::pixelformat::A4; 			break;
-		case ade::hash::hash_ascii_string_as_lower("I8") 				:	pf = gap::image::pixelformat::I8; 			break;
+		case ade::hash::hash_ascii_string_as_lower("ARGB8888") 	:	return gap::image::pixelformat::ARGB8888;
+		case ade::hash::hash_ascii_string_as_lower("RGB888") 		:	return gap::image::pixelformat::RGB888; 
+		case ade::hash::hash_ascii_string_as_lower("RGB565") 		:	return gap::image::pixelformat::RGB565; 
+		case ade::hash::hash_ascii_string_as_lower("ARGB1555") 	:	return gap::image::pixelformat::ARGB1555;
+		case ade::hash::hash_ascii_string_as_lower("ARGB4444") 	:	return gap::image::pixelformat::ARGB4444;
+		case ade::hash::hash_ascii_string_as_lower("L8") 				:	return gap::image::pixelformat::L8; 		
+		case ade::hash::hash_ascii_string_as_lower("AL44") 			:	return gap::image::pixelformat::AL44; 	
+		case ade::hash::hash_ascii_string_as_lower("AL88") 			:	return gap::image::pixelformat::AL88;		
+		case ade::hash::hash_ascii_string_as_lower("L4") 				:	return gap::image::pixelformat::L4; 		
+		case ade::hash::hash_ascii_string_as_lower("A8") 				:	return gap::image::pixelformat::A8; 		
+		case ade::hash::hash_ascii_string_as_lower("A4") 				:	return gap::image::pixelformat::A4; 		
+		case ade::hash::hash_ascii_string_as_lower("I8") 				:	return gap::image::pixelformat::I8; 		
 		default : break;
 	}
 
-	return pf;
+	return {};
 }
 
 std::string
@@ -227,6 +227,8 @@ SourceImage::create_sub_target_data(int x, int y, int width, int height, uint8_t
 std::unique_ptr<SourceImage>
 SourceImage::duplicate_subimage(int x, int y, int width, int height)
 {
+	if((x<0) || (y<0) || ((x+width) > m_width) || ((y+height) > m_height))
+		return nullptr;
 	return std::make_unique<SourceImage>(width,height,get_pixel_address(x,y),m_width-width);
 }
 
@@ -359,7 +361,7 @@ void
 SourceImage::vertical_flip()
 {
 	std::vector<uint32_t>		buffer;
-	buffer.reserve(m_source_data.size());
+	buffer.resize(m_source_data.size());
 
 	for(int y=0;y<m_height;++y)
 	{

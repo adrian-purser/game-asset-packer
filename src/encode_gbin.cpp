@@ -14,8 +14,8 @@
 #include <utility>
 #include <format>
 #include <print>
-
 #include "encode_gbin.h"
+#include "log.h"
 
 #define HEADER_SIZE		32
 #define VERSION "02"
@@ -189,7 +189,7 @@ struct TSETChunkEntry
 static const uint32_t TSET_SHUNK_SIZE = 12;
 
 static
-void
+int
 encode_packed_image_chunks(std::vector<std::uint8_t> & data,const gap::assets::Assets & assets,const gap::Configuration & config)
 {
 	struct ImageGroup
@@ -204,6 +204,7 @@ encode_packed_image_chunks(std::vector<std::uint8_t> & data,const gap::assets::A
 	std::vector<TSETChunkEntry>		tilesets;
 	std::array<ImageGroup,256>		groups;
 	uint32_t max_group = 0;
+	int errors = 0;
 
 	//---------------------------------------------------------------------------
 	//	Image Data Chunk [IMGD]
@@ -225,6 +226,12 @@ encode_packed_image_chunks(std::vector<std::uint8_t> & data,const gap::assets::A
 		assets.enumerate_image_groups([&](const std::string & name,uint32_t group_number,uint16_t base, uint16_t size)->bool
 			{
 //				std::cout << "  GROUP: " << group_number << " BASE: " << base << " INDEX: " << images.size() << '\n';
+				if(group_number >= groups.size())
+				{
+					gap::log_error(std::format("Group number {} out of range (0-{})", group_number, groups.size()));
+					++errors;
+					return false;
+				}
 
 				groups[group_number].name 	= name;
 				groups[group_number].index 	= images.size();
@@ -240,12 +247,12 @@ encode_packed_image_chunks(std::vector<std::uint8_t> & data,const gap::assets::A
 				assets.enumerate_group_images(group_number,[&](int /*image_index*/,const gap::image::Image & image)->bool
 				{
 					auto p_image = assets.get_source_subimage(image.source_image,image.x,image.y,image.width,image.height);
+					int ox 	= image.x_origin;
+					int oy 	= image.y_origin;
 
-					if(image.b_hflip)	p_image->horizontal_flip();
-					if(image.b_vflip)	p_image->vertical_flip();
+					if(image.b_hflip)	{ p_image->horizontal_flip();	ox = (image.width-1)-ox;  }
+					if(image.b_vflip)	{ p_image->vertical_flip();		oy = (image.height-1)-oy; }
 
-					int ox = image.x_origin;
-					int oy = image.y_origin;
 					p_image->rotate(image.angle,ox,oy);
 
 					IMAGChunkEntry imag;
@@ -498,6 +505,7 @@ encode_packed_image_chunks(std::vector<std::uint8_t> & data,const gap::assets::A
 		endian_insert(data,std::uint32_t(data.size()-(chunk_offset+8)),chunk_offset+4,4,config.b_big_endian);
 	}
 
+	return 0;
 }
 
 
@@ -982,11 +990,17 @@ encode_gbin(std::string_view name, const gap::assets::Assets & assets,const gap:
 
 	encode_header(data,name,assets,config);
 	//encode_image_chunks(data,assets,config);
-	encode_packed_image_chunks(data,assets,config);
+	errors += encode_packed_image_chunks(data,assets,config);
 	errors += encode_tilemap_chunks(data,assets,config);
 	errors += encode_colourmap_chunks(data,assets,config);
 	errors += encode_file_chunks(data,assets,config);
 	errors += encode_sound_sample_chunks(data,assets,config);
+
+	if(errors > 0)
+	{
+		gap::log_error(std::format("{} Errors found while encoding gbin data", errors));
+		return{};
+	}
 
 	//---------------------------------------------------------------------------
 	//	End [ENDC]

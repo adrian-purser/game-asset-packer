@@ -23,7 +23,8 @@ enum class error
 
 	failed,
 	invalid_operation,
-	invalid_argument
+	invalid_argument,
+	no_image_group
 };
 
 struct GAPErrorCategory : std::error_category

@@ -18,6 +18,17 @@
 namespace gap
 {
 
+static std::string 
+to_identifier(std::string name)
+{
+	std::transform(begin(name), end(name), begin(name), ::toupper);
+	std::ranges::replace(name,'-','_');
+	if(std::isdigit(name.front()))
+		name.insert(0,1,'_');
+	return name;
+}
+
+
 static
 std::string
 generate_header_guard_name(const gap::exporter::ExportInfo & exportinfo)
@@ -91,10 +102,7 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 	{
 		definitions.append("namespace group\n{\nenum\n{\n");
 		for(auto [num,nam] : groups)
-		{
-			std::transform(begin(nam),end(nam),begin(nam),::toupper);
-			definitions.append(std::format("\t{:24} = {},\n",nam,num));
-		}
+			definitions.append(std::format("\t{:24} = {},\n",to_identifier(nam),num));
 		definitions.append("};\n} // namespace group\n\n");
 	}
 
@@ -120,15 +128,11 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 			if(!images.empty())
 			{
 				definitions.append(std::format("// GROUP: {}\n\n",group_name));
+				definitions.append(std::format("namespace {}\n{}\n", to_identifier(group_name),'{'));
 				definitions.append("enum\n{\n");
 				for(auto [num,nam] : images)
-				{
-					std::transform(begin(nam),end(nam),begin(nam),::toupper);
-					// Replace hyphens with underscore since C++ does not support hyphens in identifiers.
-					std::ranges::replace(nam,'-','_');
-					definitions.append(std::format("\t{:24} = {},\n",nam,num));
-				}
-				definitions.append("};\n\n");
+					definitions.append(std::format("\t{:24} = {},\n",to_identifier(nam),num));
+				definitions.append("};\n}\n\n");
 			}
 			return true;
 		});
@@ -152,11 +156,7 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 			definitions.append("namespace sequence\n{\nenum\n{\n");
 
 			for(auto & [num,name] : sequences)
-			{
-				std::transform(begin(name),end(name),begin(name),::toupper);
-				std::ranges::replace(name,'-','_');
-				definitions.append(std::format("\t{:24} = {},\n",name,num));
-			}
+				definitions.append(std::format("\t{:24} = {},\n",to_identifier(name),num));
 			definitions.append("};\n} // namespace sequence\n\n");
 		}
 	}
@@ -169,10 +169,7 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 	definitions.append("namespace tileset\n{\n\nenum\n{\n");
 	assets.enumerate_tilesets([&](const gap::tileset::TileSet & tileset)->bool
 		{
-			std::string nam = tileset.name;
-			std::transform(begin(nam),end(nam),begin(nam),::toupper);
-			std::ranges::replace(nam,'-','_');
-			definitions.append(std::format("\t{:24} = {},\n",nam,tileset.id));
+			definitions.append(std::format("\t{:24} = {},\n",to_identifier(tileset.name),tileset.id));
 			return true;
 		});
 	definitions.append("};\n\n} // namespace tileset\n\n");
@@ -184,12 +181,9 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 	int id=0;
 	assets.enumerate_sound_samples([&](const gap::sound::SoundSample & sample)->bool
 		{
-			std::string nam = sample.name;
-			std::transform(begin(nam),end(nam),begin(nam),::toupper);
-			std::ranges::replace(nam,'-','_');
 			if(id == 0)
 				definitions.append("namespace soundsamples\n{\n\nenum\n{\n");
-			definitions.append(std::format("\t{:24} = {},\n",nam,id));
+			definitions.append(std::format("\t{:24} = {},\n",to_identifier(sample.name),id));
 			++id;
 			return true;
 		});

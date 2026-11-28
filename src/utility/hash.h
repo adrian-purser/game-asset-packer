@@ -65,6 +65,17 @@ hash_ascii_string(std::string_view string)
 
 template<std::uint32_t basis=1469598103U,std::uint32_t prime=1099511628U>
 constexpr int
+hash_ascii_string_as_lower(std::string_view string)
+{
+//#pragma warning( disable: 4307 )
+	uint32_t hash = basis;
+	for(auto ch:string)
+		hash = ((hash ^ (std::uint32_t)(ascii_tolower(ch) & 0x0FF)) * prime) & 0x0FFFFFFFF;
+	return hash;
+}
+
+template<std::uint32_t basis=1469598103U,std::uint32_t prime=1099511628U>
+constexpr int
 hash_ascii_string_as_lower(const char * string,size_t size)
 {
 //#pragma warning( disable: 4307 )

@@ -12,6 +12,7 @@
 #define GUARD_ADE_GAMES_ASSET_PACKER_ASSETS_H
 
 #include <vector>
+#include <expected>
 #include "image.h"
 #include "tileset.h"
 #include "tilemap.h"
@@ -95,16 +96,16 @@ public:
 	void									set_version(uint16_t version) {m_version = version;}
 	uint16_t							version() const 							{return m_version;}
 	
-	int										add_source_image(std::unique_ptr<gap::image::SourceImage> p_image);
-	int										add_image(gap::image::Image & image);
-	int										add_image_sequence( std::string_view name, int mode );
-	int										add_image_frame( std::string_view group, std::string_view image, int time, int x=0, int y=0, int count=1);
-	int										add_image_group( std::string_view name, int base = 0 );
-	int										add_file(FileInfo && file);
-	void									add_tileset(const gap::tileset::TileSet & tileset)	{m_tilesets.push_back(tileset); m_most_recent_tileset=tileset.id;}
-	void									add_tile(int tileset, const gap::tileset::Tile & tile);
-	void									add_tilemap(std::unique_ptr<gap::tilemap::TileMap> && p_tilemap);
-	void									add_sound_sample(std::unique_ptr<gap::sound::SoundSample> && p_sound_sample);
+	int																		add_source_image(std::unique_ptr<gap::image::SourceImage> p_image);
+	std::expected<int, std::error_code>		add_image(gap::image::Image & image);
+	int																		add_image_sequence( std::string_view name, int mode );
+	int																		add_image_frame( std::string_view group, std::string_view image, int time, int x=0, int y=0, int count=1);
+	int																		add_image_group( std::string_view name, int base = 0 );
+	int																		add_file(FileInfo && file);
+	void																	add_tileset(const gap::tileset::TileSet & tileset)	{m_tilesets.push_back(tileset); m_most_recent_tileset=tileset.id;}
+	void																	add_tile(int tileset, const gap::tileset::Tile & tile);
+	void																	add_tilemap(std::unique_ptr<gap::tilemap::TileMap> && p_tilemap);
+	void																	add_sound_sample(std::unique_ptr<gap::sound::SoundSample> && p_sound_sample);
 
 	bool 									image_group_exists(std::string_view name)	{return !(find_group(name) < 0);}
 
