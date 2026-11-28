@@ -176,18 +176,21 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 	//---------------------------------------------------------------------------
 	//	Sound Samples
 	//---------------------------------------------------------------------------
-	definitions.append("namespace soundsamples\n{\n\nenum\n{\n");
+	
 	int id=0;
 	assets.enumerate_sound_samples([&](const gap::sound::SoundSample & sample)->bool
 		{
 			std::string nam = sample.name;
 			std::transform(begin(nam),end(nam),begin(nam),::toupper);
 			std::replace(begin(nam),end(nam),'-','_');
+			if(id == 0)
+				definitions.append("namespace soundsamples\n{\n\nenum\n{\n");
 			definitions.append(std::format("\t{:24} = {},\n",nam,id));
 			++id;
 			return true;
 		});
-	definitions.append("};\n\n} // namespace soundsamples\n\n");
+	if(id > 0)
+		definitions.append("};\n\n} // namespace soundsamples\n\n");
 
 	//---------------------------------------------------------------------------
 	definitions.append("} // namespace game\n\n");

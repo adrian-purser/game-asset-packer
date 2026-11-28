@@ -65,7 +65,7 @@ CHUNK
     +--------+--------+--------+--------+
 $00 |   C    |   H    |   N    |   K    |			FourCC defines chunk type - 4 Bytes
     +-----------------------------------+
-$04 |               SIZE                |			Chunk Size - 4 Bytes
+$04 |               SIZE                |			Chunk Data Size - 4 Bytes (Does not include header)
     +-----------------------------------+
 $08 |            CHUNK DATA             |			Chunk Data - 4 * n Bytes (Aligned to 4 byte boundary)
     :                                   :
