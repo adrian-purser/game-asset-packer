@@ -864,6 +864,9 @@ ParserGAP::command_export(int line_number, const CommandLine & command)
 		}
 	}
 
+	if(exportinfo.name.empty())
+		return on_error(line_number,"[export] name parameter missing from export command");
+
 	m_export_info.push_back(exportinfo);
 
 	return 0;
