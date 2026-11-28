@@ -191,7 +191,7 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 		definitions.append("};\n\n} // namespace soundsamples\n\n");
 
 	//---------------------------------------------------------------------------
-	definitions.append("} // namespace game\n\n");
+	definitions.append(std::format("{} // namespace {}\n\n", '}', exportinfo.name));
 
 	//---------------------------------------------------------------------------
 	// Add Header Guard endif
