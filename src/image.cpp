@@ -351,7 +351,7 @@ SourceImage::horizontal_flip()
 	for(int y=0;y<m_height;++y)
 	{
 		const int i = y*m_width;
-		std::reverse(&m_source_data[i],&m_source_data[i+m_width-1]);
+		std::reverse(&m_source_data[i],&m_source_data[i+m_width]);
 	}
 }
 
