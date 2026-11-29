@@ -247,6 +247,14 @@ encode_packed_image_chunks(std::vector<std::uint8_t> & data,const gap::assets::A
 				assets.enumerate_group_images(group_number,[&](int /*image_index*/,const gap::image::Image & image)->bool
 				{
 					auto p_image = assets.get_source_subimage(image.source_image,image.x,image.y,image.width,image.height);
+
+					if(p_image == nullptr)
+					{
+						gap::log_error(std::format("[encode image] Failed to get sub-image. group[{}] image[{}] region[{},{} {}x{}]",name, image.name, image.x,image.y,image.width,image.height)); 
+						++errors;
+						return false;
+					}
+
 					int ox 	= image.x_origin;
 					int oy 	= image.y_origin;
 
@@ -309,6 +317,13 @@ encode_packed_image_chunks(std::vector<std::uint8_t> & data,const gap::assets::A
 			{
 				// TODO: Handle image transform (flip, rotate etc)
 				auto p_image = assets.get_source_subimage(tile.source_image,tile.x,tile.y,tileset.tile_width,tileset.tile_height);
+
+				if(p_image == nullptr)
+				{
+					gap::log_error(std::format("[encode tile image] Failed to get sub-image. tileset[{}] [{},{} {}x{}]", tileset.name, tile.x,tile.y,tileset.tile_width,tileset.tile_height )); 
+					++errors;
+					return false;
+				}
 
 				switch(tile.transform & 0x03)
 				{

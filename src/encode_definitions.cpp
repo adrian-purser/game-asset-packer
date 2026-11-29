@@ -23,7 +23,7 @@ to_identifier(std::string name)
 {
 	std::transform(begin(name), end(name), begin(name), ::toupper);
 	std::ranges::replace(name,'-','_');
-	if(std::isdigit(name.front()))
+	if(!name.empty() && std::isdigit(name.front()))
 		name.insert(0,1,'_');
 	return name;
 }
@@ -100,10 +100,20 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 
 	if(!groups.empty())
 	{
-		definitions.append("namespace group\n{\nenum\n{\n");
+		std::string grpdef;
+
 		for(auto [num,nam] : groups)
-			definitions.append(std::format("\t{:24} = {},\n",to_identifier(nam),num));
-		definitions.append("};\n} // namespace group\n\n");
+		{
+			auto grpnam = to_identifier(nam);
+			if(!grpnam.empty())
+				grpdef.append(std::format("\t{:24} = {},\n",grpnam,num));
+		}
+		if(!grpdef.empty())
+		{
+			definitions.append("namespace group\n{\nenum\n{\n");
+			definitions.append(grpdef);
+			definitions.append("};\n} // namespace group\n\n");
+		}
 	}
 
 	//---------------------------------------------------------------------------
@@ -127,12 +137,23 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 
 			if(!images.empty())
 			{
-				definitions.append(std::format("// GROUP: {}\n\n",group_name));
-				definitions.append(std::format("namespace {}\n{}\n", to_identifier(group_name),'{'));
-				definitions.append("enum\n{\n");
+				std::string imgdef;
+
 				for(auto [num,nam] : images)
-					definitions.append(std::format("\t{:24} = {},\n",to_identifier(nam),num));
-				definitions.append("};\n}\n\n");
+				{
+					auto imgnam = to_identifier(nam);
+					if(!imgnam.empty())
+						imgdef.append(std::format("\t{:24} = {},\n",imgnam,num));
+				}
+
+				if(!imgdef.empty())
+				{
+					definitions.append(std::format("// GROUP: {}\n\n",group_name));
+					definitions.append(std::format("namespace {}\n{}\n", to_identifier(group_name),'{'));
+					definitions.append("enum\n{\n");
+					definitions.append(imgdef);
+					definitions.append("};\n}\n\n");
+				}
 			}
 			return true;
 		});

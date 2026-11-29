@@ -100,17 +100,21 @@ ParserGAP::parse_line(std::string_view line,int line_number)
 
 	auto parse_arg = 	[&](int line_number,const std::string & token)->std::pair<std::string,std::string>
 										{
+											std::string key;
+											std::string val;
+
 											auto pos = token.find('=');
 											if(pos == std::string::npos)
+												key = token;
+											else
 											{
-												on_error(line_number,"Missing value for '" + token + "'!");
-												return {};
+												key = token.substr(0,pos);
+												val = token.substr(pos+1);
 											}
-											auto key = token.substr(0,pos);
-											auto val = token.substr(pos+1);
-											if(key.empty() || val.empty())
+
+											if(key.empty())
 											{
-												on_error(line_number,"Syntax Error!");
+												on_error(line_number,std::format("Syntax Error! '{}'", token));
 												return {};
 											}
 											return {key,val};
@@ -405,7 +409,7 @@ ParserGAP::command_image(int line_number, const CommandLine & command)
 	//	VALIDATE AND UPDATE PARAMETERS
 	//---------------------------------------------------------------------------
 	auto source_width 	= m_p_assets->source_image_width(m_current_source_image);
-	auto source_height	= m_p_assets->source_image_width(m_current_source_image);
+	auto source_height	= m_p_assets->source_image_height(m_current_source_image);
 
 	image.source_image	= m_current_source_image;
 
@@ -678,7 +682,7 @@ ParserGAP::command_tileset(int line_number, const CommandLine & command)
 		if(tileset.tile_width <= 0)			return on_error(line_number,std::string("Invalid/Missing 'width' parameter!"));
 		if(tileset.tile_height <= 0)		return on_error(line_number,std::string("Invalid/Missing 'height' parameter!"));
 
-		if(tileset.pixel_format == 0)
+		if(tileset.pixel_format == gap::image::pixelformat::UNKNOWN)
 			tileset.pixel_format = m_p_assets->get_target_pixelformat(m_current_source_image);
 
 		m_p_assets->add_tileset(tileset);
@@ -859,7 +863,7 @@ ParserGAP::command_export(int line_number, const CommandLine & command)
 				break;
 
 			default :
-				// TODO: Warning - unknown arg
+				on_warning(line_number, std::format("[export] unknown argument '{}'", key));
 				break;
 		}
 	}
@@ -1089,7 +1093,7 @@ ParserGAP::command_tilemap(int line_number, const CommandLine & command)
 	if(layer.m_data.empty())
 		return on_error(line_number,std::format("Layer {} is empty!", layer_id));
 
-	if((x>=layer.m_width) || (y>layer.m_height))
+	if((x>=layer.m_width) || (y>=layer.m_height))
 		return on_error(line_number,std::format("Specified coordinates ({},{}) are outside of the tilemap area!", x,y));
 
 	if(width == 0)		width 		= layer.m_width - x;
@@ -1125,7 +1129,8 @@ ParserGAP::command_tilemap(int line_number, const CommandLine & command)
 		for(uint32_t ix=x, w=0; w<width; ++w, ++ix)
 		{
 			uint64_t 	tile = layer.get_tile(ix,iy);
-			p_tilemap->set(ix,iy,tile);
+			p_tilemap->set(w,h,tile);
+			//p_tilemap->set(ix,iy,tile);
 		}
 	}
 

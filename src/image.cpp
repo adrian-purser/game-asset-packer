@@ -254,7 +254,7 @@ SourceImage::rotate(float angle,int & originx, int & originy)
 		const int 	half 	= side/2;
 
 		std::vector<uint32_t> buffer;
-		buffer.reserve((side*3) * (side*3));
+		buffer.reserve(side * side);
 		int minx = side-1;
 		int maxx = 0;
 		int miny = side-1;

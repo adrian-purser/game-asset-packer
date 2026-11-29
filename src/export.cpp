@@ -12,6 +12,7 @@
 #include "encode_definitions.h"
 #include "encode_gbin.h"
 #include "export.h"
+#include "log.h"
 #include <utility/hexdump.h>
 #include <filesystem>
 #include <format>
@@ -31,9 +32,15 @@ export_assets(gap::assets::Assets & assets,const gap::exporter::ExportInfo & exp
 		case gap::exporter::TYPE_GBIN :						blob = gap::encode_gbin(exportinfo.name, assets,config); break;
 		case gap::exporter::TYPE_DEFINITIONS :		blob = gap::encode_definitions(exportinfo,assets,config); break;
 		default :
-			std::cerr << "Unknown or unsupported export type! (" << exportinfo.filename << ')' << std::endl;
+			gap::log_error(std::format("Unknown or unsupported export type! ({})", exportinfo.filename));;
 			return -1;
 	} 
+
+	if(blob.empty())
+	{
+		gap::log_error("Failed to encode export data!");
+		return -1;
+	}
 
 	std::cout << "=============================================================================\n\n"; 
 	// std::cout << ade::hexdump(blob.data(),blob.size());

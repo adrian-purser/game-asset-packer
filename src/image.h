@@ -259,16 +259,16 @@ public:
 											const int ix = (int)dx;
 											const int iy = (int)dy;
 
-											int x2;//,y2;
+											int x2,y2;
 											if(fx < 0.5f) {x2 = ix-1;fx +=0.5f;}
 											else					{x2 = ix+1;fx = 1.5f-fx;}
-											if(fy < 0.5f) {/*y2 = iy-1*/;fy +=0.5f;}
-											else					{/*y2 = iy+1*/;fy = 1.5f-fy;}
+											if(fy < 0.5f) {y2 = iy-1;fy +=0.5f;}
+											else					{y2 = iy+1;fy = 1.5f-fy;}
 
 											const auto c1a = get_pixel(ix,iy);
 											const auto c1b = get_pixel(x2,iy);
-											const auto c2a = get_pixel(ix,iy);
-											const auto c2b = get_pixel(x2,iy);
+											const auto c2a = get_pixel(ix,y2); //iy);
+											const auto c2b = get_pixel(x2,y2); //iy);
 
 											const auto c1 = mix_colour(c1a,c1b,(uint32_t)(fx*255.0f));
 											const auto c2 = mix_colour(c2a,c2b,(uint32_t)(fx*255.0f));
