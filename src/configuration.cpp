@@ -61,13 +61,7 @@ parse_command_line(int argc,char ** argv,Configuration & out_config)
 	if(values.options.count("mount"))
 	{
 		for(const auto & str : values.options["mount"])
-		{
-			auto pos = str.find(',');
-			if(pos == std::string::npos)
-				out_config.mount_points.push_back({str,"/"});
-			else
-				out_config.mount_points.push_back({str.substr(0,pos),str.substr(pos+1)});
-		}
+			out_config.source_paths.push_back(str);
 	}
 
 	if(values.options.count("output"))

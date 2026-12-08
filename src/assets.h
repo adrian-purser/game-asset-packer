@@ -13,6 +13,7 @@
 
 #include <vector>
 #include <expected>
+#include <functional>
 #include "image.h"
 #include "tileset.h"
 #include "tilemap.h"

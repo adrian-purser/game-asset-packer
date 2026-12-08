@@ -25,12 +25,12 @@ FetchContent_Declare(
 	)
 FetchContent_MakeAvailable(adepng)
 
-message(STATUS "Adding Ade FileSystem Library")
-FetchContent_Declare(
-		adefs
-		GIT_REPOSITORY https://github.com/adrian-purser/adefs.git
-	)
-FetchContent_MakeAvailable(adefs)
+#message(STATUS "Adding Ade FileSystem Library")
+#FetchContent_Declare(
+#		adefs
+#		GIT_REPOSITORY https://github.com/adrian-purser/adefs.git
+#	)
+#FetchContent_MakeAvailable(adefs)
 
 message(STATUS "Adding Ade XML Library")
 FetchContent_Declare(
@@ -99,7 +99,7 @@ PUBLIC
 
 target_include_directories(${CMAKE_PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_LIST_DIR}/src)
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${miniaudio_SOURCE_DIR})
-target_link_libraries(${CMAKE_PROJECT_NAME} PUBLIC adefs adepng adexml pthread dl)
+target_link_libraries(${CMAKE_PROJECT_NAME} PUBLIC adepng adexml pthread dl)
 
 target_compile_definitions(${CMAKE_PROJECT_NAME}  PRIVATE
     MINIAUDIO_IMPLEMENTATION

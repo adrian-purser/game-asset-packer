@@ -16,6 +16,7 @@
 #include <string>
 #include <cmath>
 #include <utility>
+#include <functional>
 #include "filesystem.h"
 #include "utility/hash.h"
 

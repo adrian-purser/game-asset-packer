@@ -39,7 +39,7 @@ struct SoundSample
 	std::vector<uint8_t>		data;
 };
 
-std::unique_ptr<SoundSample>			load_sound_sample(const std::filesystem::path & filename, gap::FileSystem & filesystem);
+std::unique_ptr<SoundSample>			load_sound_sample(const std::string & filename, gap::FileSystem & filesystem);
 std::unique_ptr<SoundSample>			convert_sample(const SoundSample & sample, uint8_t format, uint16_t rate);
 
 } // namespace gap::sound

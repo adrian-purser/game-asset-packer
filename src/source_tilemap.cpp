@@ -14,6 +14,7 @@
 #include <vector>
 #include <print>
 #include <format>
+#include <cassert>
 #include "source_tilemap.h"
 #include "adexml/xml_parser.h"
 #include "utility/unicode.h"

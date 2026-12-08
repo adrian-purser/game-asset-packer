@@ -17,7 +17,7 @@ namespace gap::sound
 
 
 std::unique_ptr<SoundSample>
-load_raw_sound_sample(const std::filesystem::path & path, gap::FileSystem & filesystem)
+load_raw_sound_sample(const std::string & path, gap::FileSystem & filesystem)
 {
 	auto file = filesystem.load(path);
 	if(file.empty())
@@ -26,7 +26,7 @@ load_raw_sound_sample(const std::filesystem::path & path, gap::FileSystem & file
 		return nullptr;
 	}
 
-	auto name = path.stem().string();
+	auto name = std::filesystem::path(path).stem().string();
 	std::transform(begin(name), end(name), begin(name), ::toupper);
 	auto p_sample = std::make_unique<SoundSample>();
 
@@ -37,16 +37,16 @@ load_raw_sound_sample(const std::filesystem::path & path, gap::FileSystem & file
 }
 
 std::unique_ptr<SoundSample>
-load_wav_sound_sample(const std::filesystem::path & path, gap::FileSystem & filesystem)
+load_wav_sound_sample(const std::string & path, gap::FileSystem & filesystem)
 {
 	std::cerr << "LOAD_SOUNDSAMPLE: Failed to load file '" << path << "'. WAV Loading is not implemented\n";
 	return nullptr;
 }
 
 std::unique_ptr<SoundSample>
-load_sound_sample(const std::filesystem::path & path, gap::FileSystem & filesystem)
+load_sound_sample(const std::string & path, gap::FileSystem & filesystem)
 {
-	auto ext = path.extension().string();
+	auto ext = std::filesystem::path(path).extension().string();
 	std::transform(begin(ext), end(ext), begin(ext), ::tolower);
 	if(ext == ".wav")
 		return load_wav_sound_sample(path, filesystem);

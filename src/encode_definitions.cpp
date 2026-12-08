@@ -13,6 +13,7 @@
 #include <format>
 #include <iostream>
 #include <ranges>
+#include <algorithm>
 #include "encode_definitions.h"
 
 namespace gap

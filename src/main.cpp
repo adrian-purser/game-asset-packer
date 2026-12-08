@@ -26,12 +26,12 @@ main(int argc,char ** argv)
 	gap::FileSystem	filesystem;
 
 	// Mount Packages. If there are no mount points then mount the current directory.
-	if(config.mount_points.empty())
-		filesystem.mount(".","/");
+	if(config.source_paths.empty())
+		filesystem.mount("./");
 	else
 	{
-		for(const auto & mp : config.mount_points)
-			filesystem.mount(mp.path,mp.mountpoint);
+		for(const auto & path : config.source_paths)
+			filesystem.mount(path);
 	}
 	
 	if(!config.test_mode.empty())

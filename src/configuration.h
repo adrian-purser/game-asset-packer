@@ -14,26 +14,20 @@
 #include <cstdint>
 #include <vector>
 #include <string>
+#include <filesystem>
 
 namespace gap
 {
 
-struct MountPoint
-{
-	std::string		path;
-	std::string		mountpoint;
-};
-
-
 struct Configuration
 {
-	std::string										input_file														= "assets.gap";
-	std::string										output_prefix;
-	bool													b_big_endian													= false;
-	bool													b_retain_original_source_images				= false;
-	std::vector<MountPoint>				mount_points;
-	std::string										test_mode;
-	std::vector<std::string>			args;
+	std::string														input_file														= "assets.gap";
+	std::string														output_prefix;
+	bool																	b_big_endian													= false;
+	bool																	b_retain_original_source_images				= false;
+	std::vector<std::filesystem::path>		source_paths;
+	std::string														test_mode;
+	std::vector<std::string>							args;
 };
 
 int	parse_command_line(int argc,char ** argv,Configuration & out_config);

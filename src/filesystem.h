@@ -11,8 +11,9 @@
 #ifndef GUARD_ADE_GAMES_ASSET_PACKER_FILESYSTEM_H
 #define GUARD_ADE_GAMES_ASSET_PACKER_FILESYSTEM_H
 
+#include <print>
+#include <string_view>
 #include "configuration.h"
-#include "adefs/adefs.h"
 #include "utility/loadfile.h"
 
 namespace gap
@@ -21,22 +22,36 @@ namespace gap
 class FileSystem
 {
 private:
-	adefs::AdeFS								m_adefs;
+	std::vector<std::filesystem::path>	m_paths;
 
 public:
 	FileSystem() = default;
 	~FileSystem() = default;
 
-	int													mount(const std::string & package_name,const std::string & mountpoint = "/")	{return m_adefs.mount(package_name,mountpoint);}
-	
-	std::vector<std::uint8_t>		load( const std::string & filename )																					
+	void												mount(const std::filesystem::path & path)	
 															{
-																// TODO: If the file can not be loaded from adefs then attempt to load it from the systems filesystem.
-																auto data = m_adefs.load(filename);
-																if(data.empty())
-																	data = ade::loadfile(filename);
-																return data;
-															}	
+																std::println("MOUNT: {}",path.string());
+																m_paths.push_back(path);
+															}
+
+	std::vector<std::uint8_t>		load( std::string_view filename )																					
+															{
+																while(!filename.empty() && ((filename.front() == '/') || (filename.front() == '\\')))
+																	filename.remove_prefix(1);
+
+																if(filename.empty())
+																	return {};
+
+																std::println("LOAD:  {}",filename);
+																for(const auto & path : m_paths)
+																{
+																	auto full_path = path / filename;
+																	std::println("    Trying: {}",full_path.string());
+																	if(std::filesystem::exists(full_path) && std::filesystem::is_regular_file(full_path))
+																		return ade::loadfile(full_path.string());
+																}
+																return {};
+															}
 
 };
 
