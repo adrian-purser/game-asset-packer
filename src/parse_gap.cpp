@@ -897,8 +897,8 @@ ParserGAP::command_export(int line_number, const CommandLine & command)
 						case ade::hash::hash_ascii_string_as_lower("binary") :				exportinfo.format = gap::exporter::FORMAT_BINARY; 			break;
 						case ade::hash::hash_ascii_string_as_lower("cheader") :				exportinfo.format = gap::exporter::FORMAT_C_HEADER; 		break;
 						case ade::hash::hash_ascii_string_as_lower("c_array") :				exportinfo.format = gap::exporter::FORMAT_C_ARRAY; 			break;
-						case ade::hash::hash_ascii_string_as_lower("cpp_vector") :		exportinfo.format = gap::exporter::FORMAT_CPP_VECTOR; 	break;
-						case ade::hash::hash_ascii_string_as_lower("cpp_stdarray") :	exportinfo.format = gap::exporter::FORMAT_CPP_STDARRAY; break;
+						case ade::hash::hash_ascii_string_as_lower("cpp_vector") :		[[fallthrough]];
+						case ade::hash::hash_ascii_string_as_lower("cpp_stdarray") :	return on_error(line_number,std::format("[export] format '{}' is not implemented yet. Use binary or c_array.", value));
 						default :																											return on_error(line_number,std::string("Unknown export format! - ") + value);
 					}
 				}
@@ -912,6 +912,33 @@ ParserGAP::command_export(int line_number, const CommandLine & command)
 
 	if(exportinfo.name.empty())
 		return on_error(line_number,"[export] name parameter missing from export command");
+
+	if(exportinfo.filename.empty())
+		return on_error(line_number,"[export] filename parameter missing from export command");
+
+	if(exportinfo.type == gap::exporter::TYPE_UNKNOWN)
+		return on_error(line_number,"[export] type parameter missing from export command (gbin or definitions)");
+
+	if(exportinfo.format == gap::exporter::FORMAT_UNKNOWN)
+		return on_error(line_number,"[export] format parameter missing from export command (binary, c_array or cheader)");
+
+	// Only these type/format combinations produce useful output.
+	bool b_valid = false;
+	switch(exportinfo.type)
+	{
+		case gap::exporter::TYPE_GBIN :					b_valid = (exportinfo.format == gap::exporter::FORMAT_BINARY) || (exportinfo.format == gap::exporter::FORMAT_C_ARRAY); 	break;
+		case gap::exporter::TYPE_DEFINITIONS :	b_valid = (exportinfo.format == gap::exporter::FORMAT_C_HEADER); 																										break;
+		default :																break;
+	}
+
+	if(!b_valid)
+	{
+		const auto & args = command.args;
+		return on_error(line_number,std::format("[export] type '{}' can't be exported as format '{}'. Use type=gbin with format=binary or c_array, or type=definitions with format=cheader.", args.at("type"), args.at("format")));
+	}
+
+	if(!exportinfo.section.empty() && (exportinfo.format != gap::exporter::FORMAT_C_ARRAY))
+		on_warning(line_number,"[export] section is only used with format=c_array, ignoring it");
 
 	m_export_info.push_back(exportinfo);
 
