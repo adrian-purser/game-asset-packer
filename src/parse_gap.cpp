@@ -15,6 +15,7 @@
 #include <string_view>
 #include <filesystem>
 #include <algorithm>
+#include <cctype>
 #include <format>
 #include <print>
 #include "parse_gap.h"
@@ -127,6 +128,21 @@ ParserGAP::parse_line(std::string_view line,int line_number)
 											return {key,val};
 										};
 
+	// Keys are not case sensitive, so store them in lower case. A repeated key
+	// is reported, and the last value wins.
+	auto add_arg = 	[&](int line_number,const std::string & token)->bool
+									{
+										auto arg = parse_arg(line_number,token);
+										if(arg.first.empty())
+											return false;
+										std::string key = arg.first;
+										std::transform(key.begin(),key.end(),key.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
+										if(cmd.args.contains(key))
+											on_warning(line_number,std::format("argument '{}' given more than once, using the last value", arg.first));
+										cmd.args[key] = arg.second;
+										return true;
+									};
+
 	for(auto ch : line)
 	{
 		bool b_finished = false;
@@ -142,7 +158,14 @@ ParserGAP::parse_line(std::string_view line,int line_number)
 				break;
 
 			case '#' :
-				b_finished = true;
+				if(b_quotes)
+				{
+					token.append(pending_space);
+					pending_space.clear();
+					token.push_back(ch);
+				}
+				else
+					b_finished = true;
 				break;
 
 			case ',' :
@@ -157,10 +180,8 @@ ParserGAP::parse_line(std::string_view line,int line_number)
 					}
 					else if(!token.empty())
 					{
-						auto arg = parse_arg(line_number,token);
-						if(arg.first.empty())
+						if(!add_arg(line_number,token))
 							return -1;
-						cmd.args[arg.first] = arg.second;
 					}
 					++iarg;
 					token.clear();
@@ -190,6 +211,8 @@ ParserGAP::parse_line(std::string_view line,int line_number)
 			break;
 	}
 
+	if(b_quotes)
+		return on_error(line_number,"Missing closing quote!");
 
 	if(!token.empty())
 	{
@@ -201,10 +224,8 @@ ParserGAP::parse_line(std::string_view line,int line_number)
 		}
 		else if(!token.empty())
 		{
-			auto arg = parse_arg(line_number,token);
-			if(arg.first.empty())
+			if(!add_arg(line_number,token))
 				return -1;
-			cmd.args[arg.first] = arg.second;
 		}
 	}
 
