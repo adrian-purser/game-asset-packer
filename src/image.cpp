@@ -125,9 +125,8 @@ SourceImage::SourceImage(int width,int height,const std::uint8_t * p_data,int li
 	, m_height(height)
 {
 	m_source_data.reserve(width*height);
-	int i=0;
 	for(int y=0;y<height;++y,p_data+=line_offset*4)
-		for(int x=0;x<width;++x,++i,p_data += 4)
+		for(int x=0;x<width;++x,p_data += 4)
 			m_source_data.push_back(p_data[0] | (p_data[1]<<8) | (p_data[2]<<16) | (p_data[3]<<24));
 }
 

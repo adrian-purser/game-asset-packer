@@ -77,11 +77,11 @@ TileMap::get(uint32_t x, uint32_t y)
 void
 TileMap::print() const
 {
-	for(int by=0;by<m_blocks_high;++by)
+	for(uint32_t by=0;by<m_blocks_high;++by)
 	{
 		for(int row = -2;row <= (int)m_blocksize;++row)
 		{
-			for(int bx=0; bx<m_blocks_wide;++bx)
+			for(uint32_t bx=0; bx<m_blocks_wide;++bx)
 			{
 				const std::size_t iblk = (by*m_blocks_wide)+bx;
 				assert(iblk < m_indices.size());
@@ -93,10 +93,10 @@ TileMap::print() const
 					std::print(FOREGROUND_YELLOW"{:{}} ",istr,m_blocksize+3);
 					ansi::stdio::reset_colour();
 				}
-				else if((row == -1) || (row==m_blocksize))
+				else if((row == -1) || (row==static_cast<int>(m_blocksize)))
 				{
 					printf(FOREGROUND_LIGHT_BLUE "+");
-					for(int i=0;i<m_blocksize;++i)
+					for(uint32_t i=0;i<m_blocksize;++i)
 						putchar('-');
 					printf("+ ");
 					ansi::stdio::reset_colour();
@@ -108,17 +108,17 @@ TileMap::print() const
 					switch(index)
 					{
 						case INDEX_UNLOADED :
-							for(int i=0;i<m_blocksize;++i)
+							for(uint32_t i=0;i<m_blocksize;++i)
 								putchar('/');
 							break;
 
 						case INDEX_EMPTY :
-							for(int i=0;i<m_blocksize;++i)
+							for(uint32_t i=0;i<m_blocksize;++i)
 								putchar('.');
 							break;
 
 						default :
-							for(int i=0;i<m_blocksize;++i)
+							for(uint32_t i=0;i<m_blocksize;++i)
 							{
 								auto tile = m_tilemap_blocks.get(index,i,row);
 								char ch = tile > 9 ? '#' : '0' + (char)(tile&0x7F);

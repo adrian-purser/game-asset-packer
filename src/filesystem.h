@@ -28,10 +28,12 @@ public:
 	FileSystem() = default;
 	~FileSystem() = default;
 
-	void												mount(const std::filesystem::path & path)	
+	[[nodiscard]] int						mount(const std::filesystem::path & path)	
 															{
-																std::println("MOUNT: {}",path.string());
+																if(!std::filesystem::exists(path) || !std::filesystem::is_directory(path))
+																	return -1;
 																m_paths.push_back(path);
+																return 0;
 															}
 
 	std::vector<std::uint8_t>		load( std::string_view filename )																					
@@ -42,11 +44,9 @@ public:
 																if(filename.empty())
 																	return {};
 
-																std::println("LOAD:  {}",filename);
 																for(const auto & path : m_paths)
 																{
 																	auto full_path = path / filename;
-																	std::println("    Trying: {}",full_path.string());
 																	if(std::filesystem::exists(full_path) && std::filesystem::is_regular_file(full_path))
 																		return ade::loadfile(full_path.string());
 																}

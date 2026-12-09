@@ -27,11 +27,23 @@ main(int argc,char ** argv)
 
 	// Mount Packages. If there are no mount points then mount the current directory.
 	if(config.source_paths.empty())
-		filesystem.mount("./");
+	{
+		if(filesystem.mount("./"))
+		{
+			std::println(stderr, "Failed to mount current directory!");
+			return -1;
+		}
+	}
 	else
 	{
 		for(const auto & path : config.source_paths)
-			filesystem.mount(path);
+		{
+			if(filesystem.mount(path))
+			{
+				std::println(stderr, "Failed to mount directory: {}", path.string());
+				return -1;
+			}
+		}
 	}
 	
 	if(!config.test_mode.empty())

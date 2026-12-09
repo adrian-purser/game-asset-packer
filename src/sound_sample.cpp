@@ -40,6 +40,7 @@ load_raw_sound_sample(const std::string & path, gap::FileSystem & filesystem)
 std::unique_ptr<SoundSample>
 load_wav_sound_sample(const std::string & path, gap::FileSystem & filesystem)
 {
+	(void)filesystem;
 	std::cerr << "LOAD_SOUNDSAMPLE: Failed to load file '" << path << "'. WAV Loading is not implemented\n";
 	return nullptr;
 }
