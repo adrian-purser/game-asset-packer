@@ -819,9 +819,11 @@ encode_tilemap_chunks(std::vector<std::uint8_t> & data,const gap::assets::Assets
 				endian_append(data,index,2,config.b_big_endian);
 
 			// ----- Align to 4-byte boundary -----
-//			auto sz = (data.size() + 3) & ~3;
-//			if(sz > data.size())
-//				data.resize(sz);
+			// Keeps the next tilemap's indices, and the chunks after TMIX,
+			// 4-byte aligned.
+			auto sz = (data.size() + 3) & ~3;
+			if(sz > data.size())
+				data.resize(sz);
 
 			return true;
 		});
@@ -842,7 +844,7 @@ encode_tilemap_chunks(std::vector<std::uint8_t> & data,const gap::assets::Assets
 			// ----- Get the block data and reserve space for it -----
 			const auto block_data = tilemap.block_data();
 			auto tilesize = tilemap.tile_size();
-			data.reserve(block_data.size() * tilesize);
+			data.reserve(data.size() + (block_data.size() * tilesize));
 
 			// ----- Write the block data -----
 			for(uint64_t value : block_data)

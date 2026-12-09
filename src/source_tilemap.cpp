@@ -46,7 +46,7 @@ SourceTileMapLayer::SourceTileMapLayer(uint32_t id, std::string_view name, uint3
 	, m_height(height)
 	, m_name(name)
 {
-	m_data.resize(width * height, 0);
+	m_data.resize(width * height, SOURCE_TILE_EMPTY);
 }
 
 
@@ -69,7 +69,7 @@ SourceTileMapLayer::get_tile(uint32_t x, uint32_t y) const
 	uint32_t index = (y*m_width) + x;
 	if(index < m_data.size())
 		return m_data[index];
-	return 0U;
+	return SOURCE_TILE_EMPTY;
 }
 
 //=============================================================================
@@ -196,9 +196,10 @@ tmx_on_end_tag_map_layer_data( 	SourceTileMap & 												tilemap,
 		for(auto val : values)
 		{
 			// Tile values are offset by the 'firstgid' attribute of the tileset
-			// so we need to correct for that.
+			// so we need to correct for that. Gid 0 is an empty cell, which is
+			// kept apart from the first tile of the tileset.
 			auto tile = strtoul(std::string(val).c_str(), nullptr, 10);
-			layer.set_tile(i++,tile == 0 ? 0 : tile-tileset.first_tile_id);
+			layer.set_tile(i++,tile == 0 ? SOURCE_TILE_EMPTY : tile-tileset.first_tile_id);
 		}
 	}
 	else
@@ -356,7 +357,7 @@ load(const std::string & filename, const std::string & type, gap::FileSystem & f
 	auto ltype(type);
 	std::transform(begin(ltype), end(ltype), begin(ltype), ::tolower);
 
-	if(type == "tiled:tmx")			p_tilemap = load_tiled_tmx(filename, filesystem);
+	if(ltype == "tiled:tmx")		p_tilemap = load_tiled_tmx(filename, filesystem);
 
 	if(p_tilemap)
 	{
@@ -394,10 +395,11 @@ print_tilemap(const SourceTileMap & tilemap)
 				{
 					for(uint32_t x = 0; x < layer.m_width; ++x)
 					{
-						auto tile = layer.m_data[i++];
-						ansi::stdio::background_colour(ansi::sgr::FG_BLACK + std::min<int>(tile,9));
+						auto raw  = layer.m_data[i++];
+						auto tile = (raw == SOURCE_TILE_EMPTY) ? 0 : raw;
+						ansi::stdio::background_colour(ansi::sgr::FG_BLACK + static_cast<int>(std::min<uint64_t>(tile,9)));
 						//printf("\033[%dm",ansi::sgr::BG_BLACK + std::min<int>(tile,9));
-						printf("%c", tile == 0 ? '.' : (tile > 9 ? '#' : '0' + (char)(tile&0x7F)));
+						printf("%c", raw == SOURCE_TILE_EMPTY ? '.' : (tile > 9 ? '#' : '0' + (char)(tile&0x7F)));
 					}
 					ansi::stdio::background_colour(ansi::sgr::FG_BLACK);
 					ansi::stdio::reset_colour();

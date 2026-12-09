@@ -35,11 +35,13 @@ private:
 
 public:
 	TilemapBlocks() = delete;
-	TilemapBlocks(uint32_t blocksize, uint32_t blockcount)
+	TilemapBlocks(uint32_t blocksize, uint32_t blockcount, uint64_t empty_value)
 		: m_blocksize(blocksize)
 		, m_blockcount(blockcount)
 		{
-			m_data.resize(blockcount * blocksize * blocksize);
+			// Every cell starts as the empty value, so a newly allocated block
+			// is empty apart from the tiles set in it.
+			m_data.resize(std::size_t(blockcount) * blocksize * blocksize, empty_value);
 		}
 
 	uint64_t			get(uint32_t block, uint32_t x, uint32_t y) const
@@ -84,9 +86,9 @@ private:
 
 public:
 	TileMap() = delete;
-	TileMap(uint32_t id, std::string_view name, uint32_t width, uint32_t height, uint32_t blocksize, uint32_t tilesize)
+	TileMap(uint32_t id, std::string_view name, uint32_t width, uint32_t height, uint32_t blocksize, uint32_t tilesize, uint64_t empty_value = 0)
 		: m_name(name)
-		, m_tilemap_blocks(blocksize, width*height)
+		, m_tilemap_blocks(blocksize, ((width+(blocksize-1))/blocksize) * ((height+(blocksize-1))/blocksize), empty_value)
 		, m_id(id)
 		, m_width(width)
 		, m_height(height)

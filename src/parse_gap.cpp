@@ -1113,6 +1113,9 @@ ParserGAP::command_tilemap(int line_number, const CommandLine & command)
 	uint32_t 			blocksize		= 8;
 	uint32_t 			tilesize		= 0;
 	uint32_t 			layer_id		= 0;
+	bool					b_layer			= false;
+	uint64_t			empty				= 0;
+	bool					b_empty			= false;
 
 	//---------------------------------------------------------------------------
 	//	Parse Arguments
@@ -1132,7 +1135,10 @@ ParserGAP::command_tilemap(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("blksize") 		:	[[fallthrough]];
 			case ade::hash::hash_ascii_string_as_lower("blocksize") 	:	blocksize = intval; 	break;
 			case ade::hash::hash_ascii_string_as_lower("tilesize") 		:	tilesize 	= intval; 	break;
-			case ade::hash::hash_ascii_string_as_lower("layer") 			:	layer_id 	= intval; 	break;
+			case ade::hash::hash_ascii_string_as_lower("layer") 			:	layer_id 	= intval; b_layer = true; break;
+			case ade::hash::hash_ascii_string_as_lower("empty") 			:	empty 		= std::strtoull(value.c_str(),nullptr,10); b_empty = true; break;
+			case ade::hash::hash_ascii_string_as_lower("w") 					:	width 		= intval; 	break;
+			case ade::hash::hash_ascii_string_as_lower("h") 					:	height		= intval; 	break;
 			default :
 				on_warning(line_number, std::format("TILEMAP command - unknown argument '{}'", key));
 				break;
@@ -1145,19 +1151,27 @@ ParserGAP::command_tilemap(int line_number, const CommandLine & command)
 	if(m_p_current_tilemap == nullptr)
 		return on_error(line_number,std::string("No tilemap has been loaded!"));
 
-	m_p_current_tilemap->enumerate_layers([&](const gap::tilemap::SourceTileMapLayer & layer)->bool
-		{
-			std::cout << std::format("LAYER: {:5} :{:24}: {}x{}\n", layer.m_id, layer.m_name, layer.m_width, layer.m_height);
-			return true;
-		});
+	// Without 'layer', use the first layer in the map.
+	const gap::tilemap::SourceTileMapLayer * p_layer = nullptr;
+	if(b_layer)
+		p_layer = m_p_current_tilemap->get_layer(layer_id);
+	else
+		m_p_current_tilemap->enumerate_layers([&](const gap::tilemap::SourceTileMapLayer & l)->bool {p_layer = &l; return false;});
 
-	auto p_layer = m_p_current_tilemap->get_layer(layer_id);
 	if(p_layer == nullptr)
-		return on_error(line_number,std::format("Layer {} not found in tilemap!", layer_id));
+	{
+		std::string ids;
+		m_p_current_tilemap->enumerate_layers([&](const gap::tilemap::SourceTileMapLayer & l)->bool {ids += std::format("{}{}",ids.empty() ? "" : ", ",l.m_id); return true;});
+		if(b_layer)
+			return on_error(line_number,std::format("Layer {} not found in tilemap! Layer ids are: {}", layer_id, ids.empty() ? "none" : ids));
+		return on_error(line_number,"The tilemap has no layers!");
+	}
 	const auto & layer = *p_layer;
+	layer_id = layer.m_id;
 
-	if(blocksize == 0)
-		return on_error(line_number,std::format("Invalid Block Size (0)!"));
+	// The block size is stored in one byte, and the engine masks with (blocksize-1).
+	if((blocksize == 0) || (blocksize > 128) || ((blocksize & (blocksize-1)) != 0))
+		return on_error(line_number,std::format("Invalid Block Size ({})! It must be a power of two from 1 to 128.", blocksize));
 
 	if(layer.m_data.empty())
 		return on_error(line_number,std::format("Layer {} is empty!", layer_id));
@@ -1172,13 +1186,48 @@ ParserGAP::command_tilemap(int line_number, const CommandLine & command)
 	if((width == 0) || (height == 0))
 		return on_error(line_number,std::format("Specified dimensions ({},{}) are too small", width, height));
 
-	if(tilesize == 0)
+	if(((x + width) > layer.m_width) || ((y + height) > layer.m_height))
+		return on_error(line_number,std::format("Region {},{} {}x{} goes past the edge of layer {} ({}x{})!", x, y, width, height, layer_id, layer.m_width, layer.m_height));
+
+	if((width > 0xFFFF) || (height > 0xFFFF))
+		return on_error(line_number,std::format("Tilemap is too big ({}x{}), the maximum is 65535x65535!", width, height));
+
+	// ----- Scan the region: largest tile, empty cells, and use of tile 0 -----
+	uint64_t	largest 		= empty;
+	bool			b_has_empty = false;
+	bool			b_has_zero 	= false;
+	for(uint32_t h=0; h<height; ++h)
+		for(uint32_t w=0; w<width; ++w)
+		{
+			auto tile = layer.get_tile(x+w,y+h);
+			if(tile == gap::tilemap::SOURCE_TILE_EMPTY)
+				b_has_empty = true;
+			else
+			{
+				largest = std::max(largest,tile);
+				if(tile == empty)
+					b_has_zero = true;
+			}
+		}
+
+	if(b_has_empty && b_has_zero)
 	{
-		auto largest = *std::max_element(begin(layer.m_data), end(layer.m_data));
+		if(b_empty)
+			return on_error(line_number,std::format("empty={} is also used as a tile number in layer {}!", empty, layer_id));
+		on_warning(line_number,std::format("Layer {} uses the first tile of the tileset and has empty cells, and both are stored as 0. Set 'empty' to a tile number the map doesn't use, or keep the first tile blank.", layer_id));
+	}
+
+	{
 		uint32_t bits=0;
-		for(int i=0;(i<32) && (largest!=0);++i, ++bits, largest >>= 1)
-			;
-		tilesize = (bits+7)/8;
+		for(uint64_t v = largest; v != 0; v >>= 1)
+			++bits;
+		const uint32_t needed = std::max<uint32_t>(1,(bits+7)/8);
+		if(tilesize == 0)
+			tilesize = needed;
+		else if(tilesize < needed)
+			return on_error(line_number,std::format("tilesize={} is too small for tile number {}, it needs {} bytes!", tilesize, largest, needed));
+		if(tilesize > 8)
+			return on_error(line_number,std::format("Invalid tilesize ({}), the maximum is 8!", tilesize));
 	}
 
 	std::println("TILEMAP: id:{} name:'{}' pos:{},{} size:{}x{} blksize:{} tilesize:{}", id, name, x, y, width, height, blocksize, tilesize);
@@ -1191,15 +1240,17 @@ ParserGAP::command_tilemap(int line_number, const CommandLine & command)
 	//---------------------------------------------------------------------------
 	//	Create TileMap
 	//---------------------------------------------------------------------------
-	auto p_tilemap = std::make_unique<gap::tilemap::TileMap>(id, name, width, height, blocksize, tilesize);
+	auto p_tilemap = std::make_unique<gap::tilemap::TileMap>(id, name, width, height, blocksize, tilesize, empty);
 
+	// Empty cells are not set, so a block with no tiles in it is never
+	// allocated and its index stays INDEX_EMPTY (0xFFFE).
 	for(uint32_t iy=y, h=0; h<height; ++h, ++iy)
 	{
 		for(uint32_t ix=x, w=0; w<width; ++w, ++ix)
 		{
 			uint64_t 	tile = layer.get_tile(ix,iy);
-			p_tilemap->set(w,h,tile);
-			//p_tilemap->set(ix,iy,tile);
+			if(tile != gap::tilemap::SOURCE_TILE_EMPTY)
+				p_tilemap->set(w,h,tile);
 		}
 	}
 

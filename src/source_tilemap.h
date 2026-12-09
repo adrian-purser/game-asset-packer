@@ -23,6 +23,10 @@
 namespace gap::tilemap
 {
 
+// Value stored in a source layer for a cell with no tile (Tiled gid 0).
+// TILEMAP replaces it with its 'empty' value when the map is exported.
+static constexpr uint64_t	SOURCE_TILE_EMPTY = ~uint64_t(0);
+
 struct SourceTileMapLayer
 {
 	uint32_t								m_id 			= 0;
