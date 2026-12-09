@@ -191,7 +191,9 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 	definitions.append("namespace tileset\n{\n\nenum\n{\n");
 	assets.enumerate_tilesets([&](const gap::tileset::TileSet & tileset)->bool
 		{
-			definitions.append(std::format("\t{:24} = {},\n",to_identifier(tileset.name),tileset.id));
+			auto id = to_identifier(tileset.name);
+			if(!id.empty())		// Unnamed tilesets have no identifier; skip them as for groups and images.
+				definitions.append(std::format("\t{:24} = {},\n",id,tileset.id));
 			return true;
 		});
 	definitions.append("};\n\n} // namespace tileset\n\n");

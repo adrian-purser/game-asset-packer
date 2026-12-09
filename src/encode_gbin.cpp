@@ -228,7 +228,7 @@ encode_packed_image_chunks(std::vector<std::uint8_t> & data,const gap::assets::A
 //				std::cout << "  GROUP: " << group_number << " BASE: " << base << " INDEX: " << images.size() << '\n';
 				if(group_number >= groups.size())
 				{
-					gap::log_error(std::format("Group number {} out of range (0-{})", group_number, groups.size()));
+					gap::log_error(std::format("Group number {} out of range (0-{}). A package can hold at most {} image groups.", group_number, groups.size()-1, groups.size()));
 					++errors;
 					return false;
 				}
@@ -261,7 +261,7 @@ encode_packed_image_chunks(std::vector<std::uint8_t> & data,const gap::assets::A
 					if(image.b_hflip)	{ p_image->horizontal_flip();	ox = (image.width-1)-ox;  }
 					if(image.b_vflip)	{ p_image->vertical_flip();		oy = (image.height-1)-oy; }
 
-					p_image->rotate(image.angle,ox,oy);
+					p_image->rotate(image.angle,ox,oy,gap::image::pixelformat::min_visible_alpha(image.pixel_format));
 
 					IMAGChunkEntry imag;
 
@@ -520,7 +520,7 @@ encode_packed_image_chunks(std::vector<std::uint8_t> & data,const gap::assets::A
 		endian_insert(data,std::uint32_t(data.size()-(chunk_offset+8)),chunk_offset+4,4,config.b_big_endian);
 	}
 
-	return 0;
+	return errors;
 }
 
 

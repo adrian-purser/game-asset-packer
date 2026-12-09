@@ -26,7 +26,7 @@ parse_command_line(int argc,char ** argv,Configuration & out_config)
 	program_options::OptionGroup grp_general;
 	grp_general.add_option("help","Display help message");
 	grp_general.add_option("version","Display version information");
-	grp_general.add_option("mount,m","Mount Package","<Path>,<MountPoint>");
+	grp_general.add_option("mount,m","Add a source directory (searched in order)","<Path>");
 	grp_general.add_option("output,o","Output Directory","<Path>");
 
 	program_options::OptionGroup grp_tests;

@@ -46,7 +46,7 @@ struct TileSet
 	int											id 						= -1;
 	int											tile_width 		= -1;
 	int 										tile_height 	= -1;
-	int											pixel_format 	= 0;
+	int											pixel_format 	= gap::image::pixelformat::UNKNOWN;	// UNKNOWN = use the source image's format
 	std::vector<Tile>				tiles;
 };
 

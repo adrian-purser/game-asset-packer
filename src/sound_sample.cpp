@@ -9,6 +9,7 @@
 //	CREATED:				10-OCT-2025 Adrian Purser <ade@arcadestuff.com>
 //=============================================================================
 #include <iostream>
+#include <algorithm>
 #include "sound_sample.h"
 #include "miniaudio.h"
 

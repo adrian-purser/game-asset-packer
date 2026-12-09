@@ -88,7 +88,7 @@ load(const std::string & filename,gap::FileSystem & filesystem)
 
 	switch(decode.source_components())
 	{
-		case 1 : 	pixelformat	= gap::image::pixelformat::A8;			 break;
+		case 1 : 	pixelformat	= gap::image::pixelformat::L8;			 break;		// Greyscale: keep the grey values
 		case 2 : 	pixelformat	= gap::image::pixelformat::AL88;		 break;
 		case 3 : 	pixelformat	= gap::image::pixelformat::RGB888;	 break;
 		case 4 : 	pixelformat	= gap::image::pixelformat::ARGB8888; break;
@@ -233,7 +233,7 @@ SourceImage::duplicate_subimage(int x, int y, int width, int height)
 }
 
 void
-SourceImage::rotate(float angle,int & originx, int & originy)
+SourceImage::rotate(float angle,int & originx, int & originy, std::uint32_t min_alpha)
 {
 	if(angle == 0.0f)
 		return;
@@ -279,7 +279,9 @@ SourceImage::rotate(float angle,int & originx, int & originy)
 				{
 					auto colour = get_pixel(xf,yf);
 					buffer.push_back(colour);
-					if(colour != 0)
+					// Only visible pixels count towards the trimmed size. Interpolation
+					// leaves colour in fully transparent edge pixels, so test alpha.
+					if((colour >> 24) >= min_alpha)
 					{
 						if(x > maxx)		maxx = x;
 						if(x < minx)		minx = x;

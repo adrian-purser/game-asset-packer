@@ -13,6 +13,7 @@
 #include <regex>
 #include <string>
 #include <string_view>
+#include <filesystem>
 #include <algorithm>
 #include <format>
 #include <print>
@@ -96,6 +97,7 @@ ParserGAP::parse_line(std::string_view line,int line_number)
 	gap::CommandLine	cmd;
 	int 							iarg = 0;
 	std::string 			token;
+	std::string 			pending_space;		// Spaces/tabs outside quotes, only kept if more text follows.
 	bool							b_quotes = false;
 
 	auto parse_arg = 	[&](int line_number,const std::string & token)->std::pair<std::string,std::string>
@@ -110,6 +112,11 @@ ParserGAP::parse_line(std::string_view line,int line_number)
 											{
 												key = token.substr(0,pos);
 												val = token.substr(pos+1);
+												// Allow spaces around '=' ('name = X').
+												while(!key.empty() && (key.back() == ' ' || key.back() == '\t'))	key.pop_back();
+												auto first = val.find_first_not_of(" \t");
+												if(first != std::string::npos && first > 0)
+													val.erase(0,first);
 											}
 
 											if(key.empty())
@@ -128,8 +135,10 @@ ParserGAP::parse_line(std::string_view line,int line_number)
 		{
 			case ' ' :
 			case '\t' :
-				if(!token.empty())
+				if(b_quotes)
 					token.push_back(ch);
+				else if(!token.empty())
+					pending_space.push_back(ch);	// Dropped if nothing but a comma, comment or the end of the line follows.
 				break;
 
 			case '#' :
@@ -139,6 +148,7 @@ ParserGAP::parse_line(std::string_view line,int line_number)
 			case ',' :
 				if(!b_quotes)
 				{
+					pending_space.clear();
 					if(iarg == 0)
 					{
 						if(token.empty())
@@ -160,15 +170,18 @@ ParserGAP::parse_line(std::string_view line,int line_number)
 				break;
 
 			case '"' :
+				token.append(pending_space);
+				pending_space.clear();
 				b_quotes = !b_quotes;
 				break;
 
-			case 8 :
 			case 10 :
 			case 13 :
 				break;
 
 			default :
+				token.append(pending_space);
+				pending_space.clear();
 				token.push_back(ch);
 				break;
 		}
@@ -408,15 +421,23 @@ ParserGAP::command_image(int line_number, const CommandLine & command)
 	//---------------------------------------------------------------------------
 	//	VALIDATE AND UPDATE PARAMETERS
 	//---------------------------------------------------------------------------
+	if(m_current_source_image < 0)
+		return on_error(line_number,"[image] no source image - use LOADIMAGE first!");
+
 	auto source_width 	= m_p_assets->source_image_width(m_current_source_image);
 	auto source_height	= m_p_assets->source_image_height(m_current_source_image);
 
 	image.source_image	= m_current_source_image;
 
+	if(image.x < 0 || image.x >= source_width)
+		return on_error(line_number,std::format("[image] invalid X argument, outside the source image (width {})! - {}",source_width,image.x));
+	if(image.y < 0 || image.y >= source_height)
+		return on_error(line_number,std::format("[image] invalid Y argument, outside the source image (height {})! - {}",source_height,image.y));
+
 	// ----- Validate WIDTH -----
 	if(b_width) // Was width specified?
 	{
-		if((image.x + image.width) < source_width)	
+		if((image.x + image.width) > source_width)	
 			return on_error(line_number,std::format("[image] invalid WIDTH argument, exceeds source width! - {}",image.width));
 	}
 	else if(image.width == 0)
@@ -428,7 +449,7 @@ ParserGAP::command_image(int line_number, const CommandLine & command)
 	// ----- Validate HEIGHT -----
 	if(b_height)	// Was height specified?
 	{
-		if((image.y + image.height) < source_height)	return on_error(line_number,std::format("[image] invalid HEIGHT argument, exceeds source height! - {}",image.height));
+		if((image.y + image.height) > source_height)	return on_error(line_number,std::format("[image] invalid HEIGHT argument, exceeds source height! - {}",image.height));
 	}
 	else if(image.height == 0)
 		image.height = m_p_assets->source_image_height(m_current_source_image) - image.y;
@@ -517,14 +538,14 @@ ParserGAP::command_imagearray(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("xorigin")	:	xorigin		= std::strtol(value.c_str(),nullptr,10); 	break;
 			case ade::hash::hash_ascii_string_as_lower("yo") 			:
 			case ade::hash::hash_ascii_string_as_lower("yorigin")	:	yorigin		= std::strtol(value.c_str(),nullptr,10); 	break;
-			case ade::hash::hash_ascii_string_as_lower("pf") 			:
 			case ade::hash::hash_ascii_string_as_lower("hf") 			:
 			case ade::hash::hash_ascii_string_as_lower("hmirror") :
-			case ade::hash::hash_ascii_string_as_lower("hflip")		:	hflip			= !!std::strtol(value.c_str(),nullptr,10);	break;
+			case ade::hash::hash_ascii_string_as_lower("hflip")		:	hflip			= value.empty() || (std::strtol(value.c_str(),nullptr,10) != 0);	break;
 			case ade::hash::hash_ascii_string_as_lower("vf") 			:
 			case ade::hash::hash_ascii_string_as_lower("vmirror") :
-			case ade::hash::hash_ascii_string_as_lower("vflip")		:	vflip			= !!std::strtol(value.c_str(),nullptr,10);	break;
+			case ade::hash::hash_ascii_string_as_lower("vflip")		:	vflip			= value.empty() || (std::strtol(value.c_str(),nullptr,10) != 0);	break;
 			case ade::hash::hash_ascii_string_as_lower("name") 		:	name 			= value; break;
+			case ade::hash::hash_ascii_string_as_lower("pf") 			:
 			case ade::hash::hash_ascii_string_as_lower("format")	:	if(auto pf = gap::image::parse_pixelformat_name(value)) format = pf.value();
 																															else return on_error(line_number,std::format("[imagearray] Unknown Pixel Format! - {}",value));
 																															break;
@@ -899,7 +920,7 @@ ParserGAP::command_file(int line_number, const CommandLine & command)
 		return on_error(line_number,"Missing file path!");
 
 	if(fileinfo.name.empty())
-		fileinfo.name = fileinfo.source_path;
+		fileinfo.name = std::filesystem::path(fileinfo.source_path).stem().string();
 
 	fileinfo.data = m_filesystem.load(fileinfo.source_path);
 	if(fileinfo.data.empty())

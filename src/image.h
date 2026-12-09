@@ -59,6 +59,20 @@ enum
 	UNKNOWN = 0xFF
 };
 
+// The smallest 8-bit alpha that is still visible after encoding to pixel_format.
+// Used to trim rotated images: interpolation leaves faint edge pixels that
+// would be fully transparent in formats with fewer alpha bits.
+constexpr std::uint32_t	min_visible_alpha(const std::uint8_t pixel_format)
+								{
+									switch(pixel_format)
+									{
+										case gap::image::pixelformat::ARGB1555 :	return 128;		// 1-bit alpha
+										case gap::image::pixelformat::ARGB4444 :
+										case gap::image::pixelformat::AL44 :			return 16;		// 4-bit alpha
+										default :																	return 1;
+									}
+								}
+
 constexpr int	bytes_per_pixel(const std::uint8_t	pixel_format)
 							{
 								switch(pixel_format)
@@ -283,7 +297,9 @@ public:
 	std::vector<uint8_t>	create_sub_target_data(int x, int y, int width, int height, uint8_t pixel_format, bool big_endian);
 	const uint32_t * 			get_pixel_address(int x,int y)		{return m_source_data.data() + (y*m_width) + x;}
 
-	void									rotate(float angle,int & originx, int & originy);
+	// min_alpha: pixels with less alpha than this are treated as empty when
+	// trimming the rotated image (see min_visible_alpha()).
+	void									rotate(float angle,int & originx, int & originy, std::uint32_t min_alpha = 1);
 	void									rotate_90();
 	void									rotate_180();
 	void									rotate_270();
