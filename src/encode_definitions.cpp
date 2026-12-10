@@ -14,20 +14,57 @@
 #include <iostream>
 #include <ranges>
 #include <algorithm>
+#include <cctype>
+#include <vector>
 #include "encode_definitions.h"
+#include "log.h"
 
 namespace gap
 {
 
-static std::string 
+// Converts an asset name to a C++ identifier: upper case, with every character
+// outside [A-Z0-9_] (including spaces, punctuation and non-ASCII bytes) changed
+// to '_', and a '_' added in front of a leading digit.
+static std::string
 to_identifier(std::string name)
 {
-	std::transform(begin(name), end(name), begin(name), ::toupper);
-	std::ranges::replace(name,'-','_');
-	if(!name.empty() && std::isdigit(name.front()))
+	for(auto & ch : name)
+	{
+		auto c = static_cast<unsigned char>(ch);
+		ch = ((c < 0x80) && (std::isalnum(c) || (c == '_'))) ? static_cast<char>(std::toupper(c)) : '_';
+	}
+	if(!name.empty() && std::isdigit(static_cast<unsigned char>(name.front())))
 		name.insert(0,1,'_');
 	return name;
 }
+
+// Checks that no two names in one enum become the same identifier, e.g.
+// 'ENEMY-1' and 'ENEMY_1', or 'Idle' and 'IDLE'. Reports every clash.
+class IdentifierCheck
+{
+private:
+	std::map<std::string,std::string>	m_names;		// identifier -> original name
+	std::string												m_where;
+	int &															m_errors;
+
+public:
+	IdentifierCheck(std::string where, int & errors) : m_where(std::move(where)), m_errors(errors) {}
+
+	// Returns the identifier, or an empty string for an empty name.
+	std::string	add(const std::string & name)
+	{
+		auto id = to_identifier(name);
+		if(id.empty())
+			return id;
+		auto [it,b_inserted] = m_names.emplace(id,name);
+		if(!b_inserted)
+		{
+			gap::log_error(std::format("[definitions] {}: '{}' and '{}' both become the identifier '{}'. Rename one of them.", m_where, it->second, name, id));
+			++m_errors;
+		}
+		return id;
+	}
+};
 
 
 static
@@ -56,6 +93,7 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 		return {};
 
 	std::string	definitions;
+	int					errors = 0;
 
 	//---------------------------------------------------------------------------
 	// Add Header Guard
@@ -102,10 +140,11 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 	if(!groups.empty())
 	{
 		std::string grpdef;
+		IdentifierCheck check("image groups", errors);
 
 		for(auto [num,nam] : groups)
 		{
-			auto grpnam = to_identifier(nam);
+			auto grpnam = check.add(nam);
 			if(!grpnam.empty())
 				grpdef.append(std::format("\t{:24} = {},\n",grpnam,num));
 		}
@@ -139,10 +178,11 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 			if(!images.empty())
 			{
 				std::string imgdef;
+				IdentifierCheck check(std::format("images in group '{}'", group_name), errors);
 
 				for(auto [num,nam] : images)
 				{
-					auto imgnam = to_identifier(nam);
+					auto imgnam = check.add(nam);
 					if(!imgnam.empty())
 						imgdef.append(std::format("\t{:24} = {},\n",imgnam,num));
 				}
@@ -176,9 +216,14 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 		if(!sequences.empty())
 		{
 			definitions.append("namespace sequence\n{\nenum\n{\n");
+			IdentifierCheck check("image sequences", errors);
 
 			for(auto & [num,name] : sequences)
-				definitions.append(std::format("\t{:24} = {},\n",to_identifier(name),num));
+			{
+				auto id = check.add(name);
+				if(!id.empty())
+					definitions.append(std::format("\t{:24} = {},\n",id,num));
+			}
 			definitions.append("};\n} // namespace sequence\n\n");
 		}
 	}
@@ -189,9 +234,10 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 	//	TileSets
 	//---------------------------------------------------------------------------
 	definitions.append("namespace tileset\n{\n\nenum\n{\n");
+	IdentifierCheck tileset_check("tilesets", errors);
 	assets.enumerate_tilesets([&](const gap::tileset::TileSet & tileset)->bool
 		{
-			auto id = to_identifier(tileset.name);
+			auto id = tileset_check.add(tileset.name);
 			if(!id.empty())		// Unnamed tilesets have no identifier; skip them as for groups and images.
 				definitions.append(std::format("\t{:24} = {},\n",id,tileset.id));
 			return true;
@@ -203,11 +249,14 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 	//---------------------------------------------------------------------------
 	
 	int id=0;
+	IdentifierCheck sample_check("sound samples", errors);
 	assets.enumerate_sound_samples([&](const gap::sound::SoundSample & sample)->bool
 		{
 			if(id == 0)
 				definitions.append("namespace soundsamples\n{\n\nenum\n{\n");
-			definitions.append(std::format("\t{:24} = {},\n",to_identifier(sample.name),id));
+			auto sid = sample_check.add(sample.name);
+			if(!sid.empty())
+				definitions.append(std::format("\t{:24} = {},\n",sid,id));
 			++id;
 			return true;
 		});
@@ -225,6 +274,9 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 	definitions.append("\n");
 
 
+
+	if(errors > 0)
+		return {};
 
 	std::vector<std::uint8_t> def;
 	def.assign(begin(definitions),end(definitions));

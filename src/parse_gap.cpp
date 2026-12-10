@@ -913,6 +913,17 @@ ParserGAP::command_export(int line_number, const CommandLine & command)
 	if(exportinfo.name.empty())
 		return on_error(line_number,"[export] name parameter missing from export command");
 
+	// The name is used as the C++ namespace and in the array name sg_gbin_<name>.
+	{
+		const auto & n = exportinfo.name;
+		bool b_valid = !std::isdigit(static_cast<unsigned char>(n.front()));
+		for(unsigned char c : n)
+			if(!((c < 0x80) && (std::isalnum(c) || (c == '_'))))
+				b_valid = false;
+		if(!b_valid)
+			return on_error(line_number,std::format("[export] name '{}' is not a valid C/C++ identifier. Use letters, digits and '_', not starting with a digit.", n));
+	}
+
 	if(exportinfo.filename.empty())
 		return on_error(line_number,"[export] filename parameter missing from export command");
 
