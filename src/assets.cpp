@@ -582,3 +582,60 @@ Assets::add_colour_map(const ColourMap & cmap)
 
 } // namespace gap::assets
 
+//=============================================================================
+//	Tile transforms
+//=============================================================================
+namespace gap::tileset
+{
+
+namespace
+{
+// A tile orientation as a 2x2 matrix acting on (x,y), with y pointing down.
+struct Orientation
+{
+	int a=1, b=0, c=0, d=1;		// | a b |
+														// | c d |
+	Orientation then(const Orientation & next) const	// 'this' first, then 'next'
+	{
+		return { next.a*a + next.b*c, next.a*b + next.b*d,
+						 next.c*a + next.d*c, next.c*b + next.d*d };
+	}
+	bool operator==(const Orientation &) const = default;
+};
+
+constexpr Orientation	ROT90 	{ 0,-1, 1, 0 };		// clockwise, as SourceImage::rotate_90()
+constexpr Orientation	HFLIP 	{-1, 0, 0, 1 };
+constexpr Orientation	VFLIP 	{ 1, 0, 0,-1 };
+constexpr Orientation	DIAG 		{ 0, 1, 1, 0 };		// swap x and y
+
+// The encoder applies the rotation, then the horizontal flip, then the vertical flip.
+Orientation
+from_transform(uint16_t transform)
+{
+	Orientation o;
+	for(int i=0; i<(transform & 0x03); ++i)
+		o = o.then(ROT90);
+	if(transform & FLIP_HORZ)		o = o.then(HFLIP);
+	if(transform & FLIP_VERT)		o = o.then(VFLIP);
+	return o;
+}
+} // namespace
+
+uint16_t
+combine_transform(uint16_t transform, unsigned tiled_flags)
+{
+	// Tiled applies the diagonal flip first, then horizontal, then vertical.
+	Orientation o = from_transform(transform);
+	if(tiled_flags & TILED_FLIP_DIAG)		o = o.then(DIAG);
+	if(tiled_flags & TILED_FLIP_HORZ)		o = o.then(HFLIP);
+	if(tiled_flags & TILED_FLIP_VERT)		o = o.then(VFLIP);
+
+	// Find the rotation and flips that give the same orientation. Every one of
+	// the 8 orientations can be made from a rotation and an optional flip.
+	for(uint16_t t=0; t<16; ++t)
+		if(from_transform(t) == o)
+			return t;
+	return transform;		// Not reached.
+}
+
+} // namespace gap::tileset

@@ -198,8 +198,17 @@ tmx_on_end_tag_map_layer_data( 	SourceTileMap & 												tilemap,
 			// Tile values are offset by the 'firstgid' attribute of the tileset
 			// so we need to correct for that. Gid 0 is an empty cell, which is
 			// kept apart from the first tile of the tileset.
-			auto tile = strtoul(std::string(val).c_str(), nullptr, 10);
-			layer.set_tile(i++,tile == 0 ? SOURCE_TILE_EMPTY : tile-tileset.first_tile_id);
+			// The top bits of a gid are Tiled's flip flags: bit 31 horizontal,
+			// bit 30 vertical, bit 29 diagonal (bit 28 is for hexagonal maps).
+			uint64_t gid 		= std::strtoull(std::string(val).c_str(), nullptr, 10);
+			uint64_t flags 	= (gid >> 29) & 0x7;
+			uint64_t tile 	= gid & 0x0FFFFFFFULL;
+			if(tile == 0)
+				layer.set_tile(i++, SOURCE_TILE_EMPTY);
+			else if(tile < tileset.first_tile_id)
+				return std::make_error_code(std::errc::invalid_argument);
+			else
+				layer.set_tile(i++, (tile - tileset.first_tile_id) | (flags << SOURCE_FLIP_SHIFT));
 		}
 	}
 	else
@@ -396,7 +405,7 @@ print_tilemap(const SourceTileMap & tilemap)
 					for(uint32_t x = 0; x < layer.m_width; ++x)
 					{
 						auto raw  = layer.m_data[i++];
-						auto tile = (raw == SOURCE_TILE_EMPTY) ? 0 : raw;
+						auto tile = (raw == SOURCE_TILE_EMPTY) ? 0 : source_tile_index(raw);
 						ansi::stdio::background_colour(ansi::sgr::FG_BLACK + static_cast<int>(std::min<uint64_t>(tile,9)));
 						//printf("\033[%dm",ansi::sgr::BG_BLACK + std::min<int>(tile,9));
 						printf("%c", raw == SOURCE_TILE_EMPTY ? '.' : (tile > 9 ? '#' : '0' + (char)(tile&0x7F)));

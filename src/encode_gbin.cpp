@@ -742,14 +742,16 @@ $10 |            INDEX OFFSET           |    Offset into the TMIX chunk
 $14 |            BLOCK COUNT            |
     +-----------------------------------+
 $14 |            BLOCK OFFSET           |    Offset into the TMBL chunk 
-    +--------+--------+-----------------+
-$18 | BSIZE  | TSIZE  |      ---        |
-    +--------+--------+-----------------+
+    +--------+--------+--------+--------+
+$18 | BSIZE  | TSIZE  | FLAGS  |  ---   |
+    +--------+--------+--------+--------+
 
 WIDTH   - Width of tilemap in tiles.
 HEIGHT  - Width of tilemap in tiles.
 BSIZE 	-	Block Size in tiles. Block volume = BSIZE * BSIZE
 TSIZE   - Tile Size in bytes.
+FLAGS   - Bit 0: the top 3 bits of each tile value are flip flags,
+          H (msb), V, D (swap x/y, applied first), as in Tiled.
 
 Block Size in bytes = BSIZE * BSIZE * TSIZE
 
@@ -890,7 +892,8 @@ encode_tilemap_chunks(std::vector<std::uint8_t> & data,const gap::assets::Assets
 			// ----- Block and Tile sizes
 			endian_append(data,tilemap.block_size(),1,config.b_big_endian);
 			endian_append(data,tilesize,1,config.b_big_endian);
-			endian_append(data,0U,2,config.b_big_endian);
+			endian_append(data,tilemap.flags(),1,config.b_big_endian);
+			endian_append(data,0U,1,config.b_big_endian);
 
 			++index;
 			return true;

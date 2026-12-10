@@ -111,7 +111,8 @@ public:
 	bool 									image_group_exists(std::string_view name)	{return !(find_group(name) < 0);}
 
 	uint32_t 							tileset_width(int id)		{	if(auto p_tileset = get_tileset(id))	return p_tileset->tile_width; return 0; }
-	uint32_t 							tileset_height(int id)	{	if(auto p_tileset = get_tileset(id))	return p_tileset->tile_width; return 0; }
+	uint32_t 							tileset_height(int id)	{	if(auto p_tileset = get_tileset(id))	return p_tileset->tile_height; return 0; }
+	gap::tileset::TileSet *	find_tileset(int id)		{	return get_tileset(id); }
 
 	int										image_group_count() const noexcept;
 	int										image_sequence_count() const noexcept		{return m_image_sequences.size();}

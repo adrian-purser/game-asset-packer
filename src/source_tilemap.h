@@ -27,6 +27,12 @@ namespace gap::tilemap
 // TILEMAP replaces it with its 'empty' value when the map is exported.
 static constexpr uint64_t	SOURCE_TILE_EMPTY = ~uint64_t(0);
 
+// A source tile value is the tile index in the low 32 bits, with Tiled's flip
+// flags (gap::tileset::TILED_FLIP_*) above them.
+static constexpr unsigned		SOURCE_FLIP_SHIFT = 32;
+inline uint64_t		source_tile_index(uint64_t value)		{return value & 0xFFFFFFFFULL;}
+inline unsigned		source_tile_flags(uint64_t value)		{return static_cast<unsigned>((value >> SOURCE_FLIP_SHIFT) & 0x7);}
+
 struct SourceTileMapLayer
 {
 	uint32_t								m_id 			= 0;

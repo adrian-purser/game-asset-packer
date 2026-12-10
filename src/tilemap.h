@@ -81,6 +81,7 @@ private:
 	uint32_t												m_height 				= 0;
 	uint32_t 												m_blocksize			= 0;
 	uint32_t 												m_tilesize			= 0;
+	uint8_t													m_flags					= 0;
 	uint32_t												m_blocks_wide		= 0;
 	uint32_t												m_blocks_high		= 0;
 
@@ -113,6 +114,11 @@ public:
 	uint32_t 										blocks_high() const 				{return m_blocks_high;}
 	uint32_t										block_size() const					{return m_blocksize;}
 	uint32_t										tile_size() const						{return m_tilesize;}
+	uint8_t											flags() const								{return m_flags;}
+	void												set_flags(uint8_t flags)		{m_flags = flags;}
+
+	// TMAP flags
+	static constexpr uint8_t		FLAG_FLIP_BITS 	= 0x01;		// The top 3 bits of each tile value are flip flags: H, V, D (Tiled's order).
 	const std::string &					name() const								{return m_name;}
 	std::size_t									active_block_count() const	{return m_tilemap_blocks.active_block_count();}
 	std::span<const uint64_t>		block_data() const					{return m_tilemap_blocks.block_data();}

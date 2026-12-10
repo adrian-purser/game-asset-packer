@@ -1184,6 +1184,8 @@ ParserGAP::command_tilemap(int line_number, const CommandLine & command)
 	bool					b_layer			= false;
 	uint64_t			empty				= 0;
 	bool					b_empty			= false;
+	bool					b_bakeflips	= false;
+	int						tileset_id	= -1;
 
 	//---------------------------------------------------------------------------
 	//	Parse Arguments
@@ -1205,6 +1207,8 @@ ParserGAP::command_tilemap(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("tilesize") 		:	tilesize 	= intval; 	break;
 			case ade::hash::hash_ascii_string_as_lower("layer") 			:	layer_id 	= intval; b_layer = true; break;
 			case ade::hash::hash_ascii_string_as_lower("empty") 			:	empty 		= std::strtoull(value.c_str(),nullptr,10); b_empty = true; break;
+			case ade::hash::hash_ascii_string_as_lower("bakeflips") 	:	b_bakeflips = value.empty() || (intval != 0); break;
+			case ade::hash::hash_ascii_string_as_lower("tileset") 		:	tileset_id 	= intval; break;
 			case ade::hash::hash_ascii_string_as_lower("w") 					:	width 		= intval; 	break;
 			case ade::hash::hash_ascii_string_as_lower("h") 					:	height		= intval; 	break;
 			default :
@@ -1260,23 +1264,90 @@ ParserGAP::command_tilemap(int line_number, const CommandLine & command)
 	if((width > 0xFFFF) || (height > 0xFFFF))
 		return on_error(line_number,std::format("Tilemap is too big ({}x{}), the maximum is 65535x65535!", width, height));
 
-	// ----- Scan the region: largest tile, empty cells, and use of tile 0 -----
-	uint64_t	largest 		= empty;
-	bool			b_has_empty = false;
-	bool			b_has_zero 	= false;
+	//---------------------------------------------------------------------------
+	//	Flipped tiles
+	//
+	//	By default a flipped cell keeps its tile number, and Tiled's flip flags
+	//	go in the top 3 bits of the tile value (TileMap::FLAG_FLIP_BITS is set).
+	//	With 'bakeflips', each tile and flip combination that the map uses is
+	//	added to TILESET 'tileset' as a new, transformed tile, and the cell uses
+	//	that tile instead. This assumes tile N of that tileset is tile N of the
+	//	map's Tiled tileset.
+	//---------------------------------------------------------------------------
+	gap::tileset::TileSet * p_tileset = nullptr;
+	if(b_bakeflips)
+	{
+		if(tileset_id < 0)
+			return on_error(line_number,"'bakeflips' needs 'tileset=<id>', the TILESET to add the flipped tiles to!");
+		p_tileset = m_p_assets->find_tileset(tileset_id);
+		if(p_tileset == nullptr)
+			return on_error(line_number,std::format("Tileset {} not found! Define it with TILESET before the TILEMAP.", tileset_id));
+	}
+	else if(tileset_id >= 0)
+		on_warning(line_number,"'tileset' is only used with 'bakeflips', ignoring it");
+
+	// ----- Work out each cell's tile index and flip flags -----
+	std::vector<uint64_t>	indices(std::size_t(width) * height, gap::tilemap::SOURCE_TILE_EMPTY);
+	std::vector<uint8_t>	flips(std::size_t(width) * height, 0);
+	std::map<std::pair<uint64_t,unsigned>,uint64_t>	baked;		// (tile, flags) -> new tile
+	bool			b_has_flips = false;
+	uint32_t	baked_count = 0;
+
 	for(uint32_t h=0; h<height; ++h)
 		for(uint32_t w=0; w<width; ++w)
 		{
-			auto tile = layer.get_tile(x+w,y+h);
-			if(tile == gap::tilemap::SOURCE_TILE_EMPTY)
-				b_has_empty = true;
-			else
+			auto raw = layer.get_tile(x+w,y+h);
+			if(raw == gap::tilemap::SOURCE_TILE_EMPTY)
+				continue;
+
+			const std::size_t	cell 	= (std::size_t(h) * width) + w;
+			uint64_t 					index = gap::tilemap::source_tile_index(raw);
+			unsigned 					flags = gap::tilemap::source_tile_flags(raw);
+
+			if((flags != 0) && b_bakeflips)
 			{
-				largest = std::max(largest,tile);
-				if(tile == empty)
-					b_has_zero = true;
+				auto it = baked.find({index,flags});
+				if(it == baked.end())
+				{
+					if(index >= p_tileset->tiles.size())
+						return on_error(line_number,std::format("Layer {} flips tile {}, but tileset {} only has {} tiles!", layer_id, index, tileset_id, p_tileset->tiles.size()));
+					if((flags & gap::tileset::TILED_FLIP_DIAG) && (p_tileset->tile_width != p_tileset->tile_height))
+						return on_error(line_number,std::format("Layer {} rotates tile {}, which needs square tiles, but tileset {} is {}x{}!", layer_id, index, tileset_id, p_tileset->tile_width, p_tileset->tile_height));
+
+					gap::tileset::Tile tile = p_tileset->tiles[index];
+					tile.transform = gap::tileset::combine_transform(tile.transform, flags);
+					it = baked.emplace(std::make_pair(index,flags), p_tileset->tiles.size()).first;
+					p_tileset->tiles.push_back(tile);
+					++baked_count;
+				}
+				index = it->second;
+				flags = 0;
 			}
+
+			indices[cell] = index;
+			flips[cell] 	= static_cast<uint8_t>(flags);
+			if(flags != 0)
+				b_has_flips = true;
 		}
+
+	if(baked_count > 0)
+		std::println("TILEMAP: added {} flipped tiles to tileset {}", baked_count, tileset_id);
+
+	// ----- Largest tile, empty cells, and use of the empty value as a tile -----
+	uint64_t	largest 		= empty;
+	bool			b_has_empty = false;
+	bool			b_has_zero 	= false;
+	for(std::size_t cell=0; cell<indices.size(); ++cell)
+	{
+		if(indices[cell] == gap::tilemap::SOURCE_TILE_EMPTY)
+			b_has_empty = true;
+		else
+		{
+			largest = std::max(largest,indices[cell]);
+			if((indices[cell] == empty) && (flips[cell] == 0))
+				b_has_zero = true;
+		}
+	}
 
 	if(b_has_empty && b_has_zero)
 	{
@@ -1285,18 +1356,22 @@ ParserGAP::command_tilemap(int line_number, const CommandLine & command)
 		on_warning(line_number,std::format("Layer {} uses the first tile of the tileset and has empty cells, and both are stored as 0. Set 'empty' to a tile number the map doesn't use, or keep the first tile blank.", layer_id));
 	}
 
+	// ----- Tile size: room for the largest tile, plus 3 flag bits if needed -----
+	const uint32_t flag_bits = b_has_flips ? 3 : 0;
 	{
 		uint32_t bits=0;
 		for(uint64_t v = largest; v != 0; v >>= 1)
 			++bits;
+		bits += flag_bits;
 		const uint32_t needed = std::max<uint32_t>(1,(bits+7)/8);
 		if(tilesize == 0)
 			tilesize = needed;
 		else if(tilesize < needed)
-			return on_error(line_number,std::format("tilesize={} is too small for tile number {}, it needs {} bytes!", tilesize, largest, needed));
+			return on_error(line_number,std::format("tilesize={} is too small for tile number {}{}, it needs {} bytes!", tilesize, largest, b_has_flips ? " and the 3 flip bits" : "", needed));
 		if(tilesize > 8)
 			return on_error(line_number,std::format("Invalid tilesize ({}), the maximum is 8!", tilesize));
 	}
+	const uint32_t flag_shift = (tilesize * 8) - 3;
 
 	std::println("TILEMAP: id:{} name:'{}' pos:{},{} size:{}x{} blksize:{} tilesize:{}", id, name, x, y, width, height, blocksize, tilesize);
 
@@ -1309,16 +1384,21 @@ ParserGAP::command_tilemap(int line_number, const CommandLine & command)
 	//	Create TileMap
 	//---------------------------------------------------------------------------
 	auto p_tilemap = std::make_unique<gap::tilemap::TileMap>(id, name, width, height, blocksize, tilesize, empty);
+	if(b_has_flips)
+		p_tilemap->set_flags(gap::tilemap::TileMap::FLAG_FLIP_BITS);
 
 	// Empty cells are not set, so a block with no tiles in it is never
 	// allocated and its index stays INDEX_EMPTY (0xFFFE).
-	for(uint32_t iy=y, h=0; h<height; ++h, ++iy)
+	for(uint32_t h=0; h<height; ++h)
 	{
-		for(uint32_t ix=x, w=0; w<width; ++w, ++ix)
+		for(uint32_t w=0; w<width; ++w)
 		{
-			uint64_t 	tile = layer.get_tile(ix,iy);
-			if(tile != gap::tilemap::SOURCE_TILE_EMPTY)
-				p_tilemap->set(w,h,tile);
+			const std::size_t cell = (std::size_t(h) * width) + w;
+			if(indices[cell] == gap::tilemap::SOURCE_TILE_EMPTY)
+				continue;
+			// Tiled's flag order, H V D, from the top bit down.
+			const uint64_t flags = flips[cell];
+			p_tilemap->set(w,h,indices[cell] | (flags << flag_shift));
 		}
 	}
 

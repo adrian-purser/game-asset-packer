@@ -32,6 +32,18 @@ enum
 	FLIP_VERT			= 0b00001000
 };
 
+// Tiled's flip flags for a map cell, as stored by SourceTileMapLayer.
+enum
+{
+	TILED_FLIP_DIAG		= 0b001,		// Swap x and y (applied first)
+	TILED_FLIP_VERT		= 0b010,
+	TILED_FLIP_HORZ		= 0b100
+};
+
+// Returns the Tile::transform that shows a tile with 'transform' and then
+// flipped as Tiled describes with 'tiled_flags'.
+uint16_t	combine_transform(uint16_t transform, unsigned tiled_flags);
+
 struct Tile
 {
 	uint32_t	x							= 0;
