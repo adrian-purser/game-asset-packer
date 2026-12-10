@@ -12,6 +12,8 @@
 #include <utility>
 #include <format>
 #include <expected>
+#include <algorithm>
+#include <charconv>
 #include "assets.h"
 #include "utility/format.h"
 
@@ -68,6 +70,23 @@ Assets::add_image_sequence( std::string_view name, int mode )
 	return index;
 }
 
+// Parses a whole non-negative decimal number. Returns -1 if 'text' isn't one.
+static int
+parse_index(std::string_view text)
+{
+	int value = -1;
+	auto [ptr,ec] = std::from_chars(text.data(), text.data() + text.size(), value);
+	if((ec != std::errc()) || (ptr != text.data() + text.size()) || (value < 0))
+		return -1;
+	return value;
+}
+
+// count:  1 or more adds that many frames, one per image, starting at 'image'
+//         (or at image 0 when 'image' is omitted and count > 1).
+//         -1 ('all') adds one frame per image from 'image' (default 0) to the
+//         end of the group.
+// With count 1 and no 'image', one frame refers to the whole group (image -1).
+// 'group' and 'image' are names, or numbers when no name matches.
 int
 Assets::add_image_frame( std::string_view group_name, std::string_view image_name, int time, int x, int y, int count)
 {
@@ -79,70 +98,87 @@ Assets::add_image_frame( std::string_view group_name, std::string_view image_nam
 	//---------------------------------------------------------------------------
 
 	if((time < 0) || (time > 255))
-		return set_error( std::format("'time' value {} is out of ramge (0-255)!",time) );
+		return set_error( std::format("'time' value {} is out of range (0-255)!",time) );
 
 	if((x < -128) || (x > 127))
-		return set_error( std::format("'x' value {} is out of ramge!",x) );
+		return set_error( std::format("'x' value {} is out of range (-128 to 127)!",x) );
 
 	if((y < -128) || (y > 127))
-		return set_error( std::format("'y' value {} is out of ramge!",y) );
+		return set_error( std::format("'y' value {} is out of range (-128 to 127)!",y) );
+
+	if((count == 0) || (count < -1))
+		return set_error( std::format("'count' value {} is invalid, use a number from 1 or 'all'!",count) );
 
 	auto & imgseq = m_image_sequences.back();
 
 	//---------------------------------------------------------------------------
-	// Get group
+	// Get group: a name, or a group number
 	//---------------------------------------------------------------------------
 	int group_num = current_group();
 	if(!group_name.empty())
+	{
 		group_num = find_group(group_name);
+		if(group_num < 0)
+		{
+			group_num = parse_index(group_name);
+			if(std::cmp_greater_equal(group_num, m_image_groups.size()))
+				return set_error( std::format("Group number {} is out of range, there are {} groups!", group_num, m_image_groups.size()) );
+		}
+	}
 
 	if(group_num < 0)
 		return set_error( group_name.empty() ? "Group not available!" : std::format("Unknown group '{}'!",group_name) );
 
 	const auto & group = m_image_groups[group_num];
+	const int group_size = group.images.size();
 
-	if(group.images.empty())
+	if(group_size == 0)
 		return set_error( std::format("Group '{}' does not contain any images!",group.name) );
 
 	//---------------------------------------------------------------------------
-	// if count < 0 then add all images in the group
+	// Get image: a name, or an image index within the group
 	//---------------------------------------------------------------------------
-	if(count < 0)
-	{
-		const int size = group.images.size();
-		for(int i=0;i<size;++i)
+	int image_num = -1;
 
-		imgseq.frames.push_back({	.group 	= group_num,
-															.image	= i,
-															.time		= (uint8_t) time,
-															.x			= (int8_t) x,
-															.y			= (int8_t) y
-														});
-	}
-	else
+	if(!image_name.empty())
 	{
-		//-----------------------------------------------------------------------
-		// Get image
-		//-----------------------------------------------------------------------
-		int image_num = -1;
-
-		if(!image_name.empty())
+		image_num = find_image(group_num, image_name);
+		if(image_num < 0)
 		{
-			image_num = find_image(group_num, image_name);
+			image_num = parse_index(image_name);
 			if(image_num < 0)
 				return set_error( std::format("Image '{}' not found in group '{}'!",image_name,group.name) );
+			if(image_num >= group_size)
+				return set_error( std::format("Image number {} is out of range, group '{}' has {} images!",image_num,group.name,group_size) );
 		}
+	}
 
-		//-----------------------------------------------------------------------
-		// Add the image frame
-		//-----------------------------------------------------------------------
+	//---------------------------------------------------------------------------
+	// Work out the frames
+	//---------------------------------------------------------------------------
+	int first = image_num;
+	int frames = 1;
+
+	if(count < 0)
+	{
+		first 	= std::max(image_num,0);
+		frames 	= group_size - first;
+	}
+	else if(count > 1)
+	{
+		first 	= std::max(image_num,0);
+		frames 	= count;
+		if(first + count > group_size)
+			return set_error( std::format("count={} from image {} goes past the end of group '{}', which has {} images!",count,first,group.name,group_size) );
+	}
+
+	for(int i=0; i<frames; ++i)
 		imgseq.frames.push_back({	.group 	= group_num,
-															.image	= image_num,
+															.image	= (first < 0) ? -1 : first + i,
 															.time		= (uint8_t) time,
 															.x			= (int8_t) x,
 															.y			= (int8_t) y
 														});
-	}
 
 	return 0;
 }

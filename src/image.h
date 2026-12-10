@@ -160,6 +160,7 @@ image_pixel_offset(const std::uint8_t	pixel_format,int x,int y,int stride)
 } // namespace pixelformat
 
 std::optional<uint8_t> 	parse_pixelformat_name(std::string_view name);
+bool										is_supported_target_format(std::uint8_t pixelformat);
 std::string							get_pixelformat_name(std::uint8_t pixelformat);
 
 //=============================================================================

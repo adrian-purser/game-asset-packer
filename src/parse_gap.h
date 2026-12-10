@@ -16,6 +16,8 @@
 #include <string>
 #include <memory>
 #include <mutex>
+#include <map>
+#include <utility>
 #include "assets.h"
 #include "filesystem.h"
 #include "export.h"
@@ -45,6 +47,13 @@ private:
 	int																								m_current_colourmap						= -1;
 	std::unique_ptr<gap::tilemap::SourceTileMap>			m_p_current_tilemap;
 
+	// Names as stored in the GBIN (cut to the field size), mapped to the full
+	// name and the line it came from. Used to find names that clash once cut.
+	using StoredNames = std::map<std::string,std::pair<std::string,int>>;
+	StoredNames																				m_stored_group_names;
+	StoredNames																				m_stored_file_names;
+	StoredNames																				m_stored_colourmap_names;
+
 public:
 	ParserGAP(gap::FileSystem & filesystem);
 	~ParserGAP() = default;
@@ -59,6 +68,7 @@ private:
 	int									parse_line(std::string_view line,int line_number);
 	int									on_error(int line_number,const std::string & error_message) {std::cerr << "Line " << line_number << ": " << error_message << '\n';return -1;}
 	int									on_warning(int line_number,const std::string & warning_message) {std::cerr << "Line " << line_number << ": Warning: " << warning_message << '\n';return 0;}
+	int									check_stored_name(int line_number, StoredNames & stored, std::string_view what, const std::string & name, std::size_t max_length);
 
 	int									command_meta(int line_number,const CommandLine & args);
 	int									command_colourmap(int line_number,const CommandLine & args);

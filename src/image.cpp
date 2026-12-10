@@ -42,6 +42,26 @@ parse_pixelformat_name(std::string_view name)
 	return {};
 }
 
+// True if images can be converted to this pixel format. L4, A4 and I8 can be
+// parsed but aren't implemented yet: they would produce empty images.
+bool
+is_supported_target_format(std::uint8_t pixelformat)
+{
+	switch(pixelformat)
+	{
+		case gap::image::pixelformat::ARGB8888 	:
+		case gap::image::pixelformat::RGB888 		:
+		case gap::image::pixelformat::RGB565 		:
+		case gap::image::pixelformat::ARGB1555 	:
+		case gap::image::pixelformat::ARGB4444 	:
+		case gap::image::pixelformat::L8 				:
+		case gap::image::pixelformat::AL44 			:
+		case gap::image::pixelformat::AL88 			:
+		case gap::image::pixelformat::A8 				:	return true;
+		default 																:	return false;
+	}
+}
+
 std::string
 get_pixelformat_name(std::uint8_t pixelformat)
 {

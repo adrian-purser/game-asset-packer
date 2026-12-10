@@ -323,15 +323,40 @@ ParserGAP::command_loadimage(int line_number, const CommandLine & command)
 
 	if(!format.empty())
 	{
-		if(auto pf = gap::image::parse_pixelformat_name(format))
-			p_image->set_target_pixelformat(pf.value());
-		else
+		auto pf = gap::image::parse_pixelformat_name(format);
+		if(!pf)
 			return on_error(line_number,std::string("[loadimage] Unknown Pixel Format! - ") + format);
+		if(!gap::image::is_supported_target_format(pf.value()))
+			return on_error(line_number,std::format("[loadimage] Pixel format {} is not implemented yet. Use L8, A8 or AL44 instead.",format));
+		p_image->set_target_pixelformat(pf.value());
 	}
 
 	m_current_source_image = m_p_assets->add_source_image(std::move(p_image));
 
 //	std::cout << "  Image added into slot " << m_current_source_image << std::endl;
+
+	return 0;
+}
+
+// The GBIN stores group, file and colour map names in fixed-size fields, and
+// the engine looks them up by name. A name that is too long is cut, with a
+// warning. Two names that are the same once cut are an error, because a
+// lookup by name would find the wrong one.
+int
+ParserGAP::check_stored_name(int line_number, StoredNames & stored, std::string_view what, const std::string & name, std::size_t max_length)
+{
+	std::string cut = name.substr(0, max_length);
+
+	if(cut.size() < name.size())
+		on_warning(line_number, std::format("{} name '{}' is cut to '{}' in the GBIN (max {} characters)", what, name, cut, max_length));
+
+	auto [it,b_inserted] = stored.emplace(cut, std::make_pair(name, line_number));
+	if(!b_inserted)
+	{
+		if(it->second.first == name)
+			return on_error(line_number, std::format("{} name '{}' is already used on line {}.", what, name, it->second.second));
+		return on_error(line_number, std::format("{} name '{}' is stored as '{}', the same as '{}' on line {}. Use a shorter or different name.", what, name, cut, it->second.first, it->second.second));
+	}
 
 	return 0;
 }
@@ -364,6 +389,9 @@ ParserGAP::command_imagegroup(int line_number, const CommandLine & command)
 	auto group = m_p_assets->add_image_group(name, base);
 	if(group < 0)
 		return on_error(line_number, std::format("Failed to add imagegroup '{}'!",name));
+
+	if(check_stored_name(line_number, m_stored_group_names, "Group", name, 15) < 0)
+		return -1;
 
 	return 0;
 }
@@ -426,8 +454,12 @@ ParserGAP::command_image(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("rotate-to")		:	angle_to 				= std::strtof(value.c_str(),nullptr); b_have_angle_to=true;	break;
 
 			case ade::hash::hash_ascii_string_as_lower("pf") 					:
-			case ade::hash::hash_ascii_string_as_lower("format")			:	if(auto pf = gap::image::parse_pixelformat_name(value)) image.pixel_format = pf.value();
-																																	else return on_error(line_number,std::format("[image] Unknown Pixel Format! - {}",value));
+			case ade::hash::hash_ascii_string_as_lower("format")			:	if(auto pf = gap::image::parse_pixelformat_name(value); !pf)
+																																		return on_error(line_number,std::format("[image] Unknown Pixel Format! - {}",value));
+																																	else if(!gap::image::is_supported_target_format(pf.value()))
+																																		return on_error(line_number,std::format("[image] Pixel format {} is not implemented yet. Use L8, A8 or AL44 instead.",value));
+																																	else
+																																		image.pixel_format = pf.value();
 																																	break;
 			case ade::hash::hash_ascii_string_as_lower("name") 				:	image.name 			= value; break;
 
@@ -567,8 +599,12 @@ ParserGAP::command_imagearray(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("vflip")		:	vflip			= value.empty() || (std::strtol(value.c_str(),nullptr,10) != 0);	break;
 			case ade::hash::hash_ascii_string_as_lower("name") 		:	name 			= value; break;
 			case ade::hash::hash_ascii_string_as_lower("pf") 			:
-			case ade::hash::hash_ascii_string_as_lower("format")	:	if(auto pf = gap::image::parse_pixelformat_name(value)) format = pf.value();
-																															else return on_error(line_number,std::format("[imagearray] Unknown Pixel Format! - {}",value));
+			case ade::hash::hash_ascii_string_as_lower("format")	:	if(auto pf = gap::image::parse_pixelformat_name(value); !pf)
+																																return on_error(line_number,std::format("[imagearray] Unknown Pixel Format! - {}",value));
+																															else if(!gap::image::is_supported_target_format(pf.value()))
+																																return on_error(line_number,std::format("[imagearray] Pixel format {} is not implemented yet. Use L8, A8 or AL44 instead.",value));
+																															else
+																																format = pf.value();
 																															break;
 			default :
 				on_warning(line_number, std::format("IMAGEARRAY command - unknown argument '{}'", key));
@@ -670,16 +706,23 @@ ParserGAP::command_imageframe(int line_number, const CommandLine & command)
 			case HASH("time") 		: time 		= std::strtol(value.c_str(),nullptr,10); break;
 			case HASH("x") 				: x 			= std::strtol(value.c_str(),nullptr,10); break;
 			case HASH("y") 				: y 			= std::strtol(value.c_str(),nullptr,10); break;
-			case HASH("count") 		: count 	= lcvalue == "all" ? -1 : std::strtol(value.c_str(),nullptr,10); break;
+			case HASH("count") 		:
+				if(lcvalue == "all")
+					count = -1;
+				else
+				{
+					char * p_end = nullptr;
+					count = std::strtol(value.c_str(),&p_end,10);
+					if(value.empty() || (*p_end != 0) || (count < 1))
+						return on_error(line_number, std::format("Invalid 'count' in image frame ({})! Use a number from 1 or 'all'.", value));
+				}
+				break;
 
 			default :
 				on_warning(line_number, std::format("IMAGEFRAME command - unknown argument '{}'", key));
 				break;
 		}
 	}
-
-	if(count == 0)
-		return on_error(line_number, "Invalid 'count' in image frame!");
 
 	if(m_p_assets->add_image_frame( group, image, time, x, y, count) < 0)
 		return on_error(line_number, std::format("Failed to add image frame - {}", m_p_assets->get_last_error()));
@@ -704,8 +747,12 @@ ParserGAP::command_tileset(int line_number, const CommandLine & command)
 			case ade::hash::hash_ascii_string_as_lower("height")	:	tileset.tile_height		= std::strtol(value.c_str(),nullptr,10); 	break;
 			case ade::hash::hash_ascii_string_as_lower("id")			:	tileset.id						= std::strtol(value.c_str(),nullptr,10); 	break;
 			case ade::hash::hash_ascii_string_as_lower("pf") 			:
-			case ade::hash::hash_ascii_string_as_lower("format")	:	if(auto pf = gap::image::parse_pixelformat_name(value)) tileset.pixel_format = pf.value();
-																															else return on_error(line_number,std::format("[tileset] Unknown Pixel Format! - {}",value));
+			case ade::hash::hash_ascii_string_as_lower("format")	:	if(auto pf = gap::image::parse_pixelformat_name(value); !pf)
+																																return on_error(line_number,std::format("[tileset] Unknown Pixel Format! - {}",value));
+																															else if(!gap::image::is_supported_target_format(pf.value()))
+																																return on_error(line_number,std::format("[tileset] Pixel format {} is not implemented yet. Use L8, A8 or AL44 instead.",value));
+																															else
+																																tileset.pixel_format = pf.value();
 																															break;
 			case ade::hash::hash_ascii_string_as_lower("name") 		:	tileset.name 					= value; break;
 			default :
@@ -922,6 +969,10 @@ ParserGAP::command_export(int line_number, const CommandLine & command)
 				b_valid = false;
 		if(!b_valid)
 			return on_error(line_number,std::format("[export] name '{}' is not a valid C/C++ identifier. Use letters, digits and '_', not starting with a digit.", n));
+
+		// Only the GBIN header uses the cut name; the namespace and array name keep it all.
+		if((exportinfo.type == gap::exporter::TYPE_GBIN) && (n.size() > 12))
+			on_warning(line_number,std::format("[export] name '{}' is cut to '{}' in the GBIN header (max 12 characters)", n, n.substr(0,12)));
 	}
 
 	if(exportinfo.filename.empty())
@@ -980,6 +1031,9 @@ ParserGAP::command_file(int line_number, const CommandLine & command)
 
 	if(fileinfo.name.empty())
 		fileinfo.name = std::filesystem::path(fileinfo.source_path).stem().string();
+
+	if(check_stored_name(line_number, m_stored_file_names, "File", fileinfo.name, 15) < 0)
+		return -1;
 
 	fileinfo.data = m_filesystem.load(fileinfo.source_path);
 	if(fileinfo.data.empty())
@@ -1045,6 +1099,9 @@ ParserGAP::command_colourmap(int line_number, const CommandLine & command)
 	}
 	else
 	{
+		if(check_stored_name(line_number, m_stored_colourmap_names, "Colour map", name, 15) < 0)
+			return -1;
+
 		auto colour_map = load_colour_map(src, m_filesystem);
 		if(colour_map.empty())
 			return on_error(line_number,"Failed to load colour map file '" + src + "'!");
