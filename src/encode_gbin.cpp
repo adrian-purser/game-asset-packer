@@ -547,10 +547,18 @@ encode_colourmap_chunks(std::vector<std::uint8_t> & data,const gap::assets::Asse
 	fourcc_append("size",data);	
 
 	std::vector<uint32_t> cmap_indices;
-	
+	int errors = 0;
+
 	assets.enumerate_colourmaps([&](const gap::assets::ColourMap & cmap)->bool
 		{
-			cmap_indices.push_back(data.size() - chunk_offset - 8);
+			// ----- CMAP stores the count and the byte offset as 16 bit values -----
+			const auto offset = data.size() - chunk_offset - 8;
+			if((offset > 0xFFFF) || (cmap.colourmap.size() > 0xFFFF))
+			{
+				gap::log_error(std::format("Colour map '{}' doesn't fit: all the colour maps together can hold at most 16384 colours", cmap.name));
+				++errors;
+			}
+			cmap_indices.push_back(offset);
 			data.reserve(data.size()+(cmap.colourmap.size()*4));
 
 			for(uint32_t colour : cmap.colourmap)
@@ -602,7 +610,7 @@ encode_colourmap_chunks(std::vector<std::uint8_t> & data,const gap::assets::Asse
 			return true;
 		});
 */
-	return 0;
+	return errors;
 }
 
 //=============================================================================

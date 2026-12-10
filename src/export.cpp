@@ -84,7 +84,8 @@ export_assets(gap::assets::Assets & assets,const gap::exporter::ExportInfo & exp
 				else
 					outfile << "#if defined(GBIN_ASSET_SECTION)\n__attribute__((section(GBIN_ASSET_SECTION), used))\n#endif\n";
 
-				outfile << std::format("static const uint8_t sg_gbin_{}[] =\n{{\n",exportinfo.name);
+				// ----- The engine reads the chunks as 32 bit values, so align the array -----
+				outfile << std::format("alignas(4) static const uint8_t sg_gbin_{}[] =\n{{\n",exportinfo.name);
 
 				for(size_t i=0,size=blob.size(); i<size; ++i)
 				{
