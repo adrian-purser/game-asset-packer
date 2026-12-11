@@ -109,6 +109,16 @@ encode_definitions(const gap::exporter::ExportInfo & exportinfo, const gap::asse
 	definitions.append("\n\n");
 
 	//---------------------------------------------------------------------------
+	//	Package Name
+	//	Lets the game code use the package name without repeating it.
+	//	GAP_PACKAGE_NAME is the name as stored in the GBIN header (at most 12
+	//	characters), which is the name that load_assets() looks for.
+	//---------------------------------------------------------------------------
+	definitions.append(std::format("#define GAP_PACKAGE        {}\n", exportinfo.name));
+	definitions.append(std::format("#define GAP_PACKAGE_NAME   \"{}\"\n", exportinfo.name.substr(0, 12)));
+	definitions.append(std::format("#define GAP_GBIN_ARRAY     sg_gbin_{}\n\n", exportinfo.name));
+
+	//---------------------------------------------------------------------------
 	//	Main Namespace
 	//---------------------------------------------------------------------------
 
