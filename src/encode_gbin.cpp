@@ -22,8 +22,8 @@
 
 enum
 {
-	HEADER_FLAG_BIG_ENDIAN			= (1<<0),
-	HEADER_FLAG_EXECUTABLE			= (1<<1)
+	HEADER_FLAG_BIG_ENDIAN			= (1<<0)
+	// Bit 1 used to mark a package holding a CODE file. Carts are now ELF files.
 };
 
 
@@ -69,18 +69,7 @@ encode_header(	std::vector<std::uint8_t> & 	data,
 	//---------------------------------------------------------------------------
 	// Calculate flags
 	//---------------------------------------------------------------------------
-	uint8_t flags = config.b_big_endian ? HEADER_FLAG_BIG_ENDIAN : 0;
-
-	// ----- Search for a CODE file. Set executable flag if found. -----
-	assets.enumerate_files([&](const gap::assets::FileInfo & fileinfo)->bool
-	{
-		if( fileinfo.type == ade::hash::fourcc("CODE") )
-		{
-			flags |= HEADER_FLAG_EXECUTABLE;
-			return false;
-		}
-		return true;
-	});
+	const uint8_t flags = config.b_big_endian ? HEADER_FLAG_BIG_ENDIAN : 0;
 
 	//---------------------------------------------------------------------------
 	// Encode Chunk

@@ -1054,6 +1054,18 @@ ParserGAP::command_file(int line_number, const CommandLine & command)
 		}
 	}
 
+	// ----- Game code is no longer packed into the assets: carts are ELF files -----
+	auto is_code_type = [](uint32_t type)
+		{
+			// The type is a FourCC, in any case.
+			std::string code;
+			for(int i=0;i<4;++i)
+				code.push_back(static_cast<char>(::toupper((type >> (i*8)) & 0xFF)));
+			return code == "CODE";
+		};
+	if(is_code_type(fileinfo.type))
+		return on_error(line_number, "FILE type 'CODE' is no longer supported. Game code is built into the ELF cart, not packed into the assets.");
+
 	m_p_assets->add_file(std::move(fileinfo));
 
 	return 0;
