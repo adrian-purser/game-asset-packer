@@ -52,7 +52,7 @@ HEADER FLAGS
     | 7 | 8 | 5 | 4 | 3 | 2 | 1 | 0 |  -  Bit Number
     +---+---+---+---+---+---+---+---+
     |   |   |   |   |   |   |   | * |  -  Endian Type. 0 = Little Endian, 1 = Big Endian
-    |   |   |   |   |   |   | * |   |  -  Executable. 0 = No CODE File Chunk, 1 = Has CODE File Chunk
+    |   |   |   |   |   |   | * |   |  -  Reserved (was "has a CODE file chunk"; carts are now ELF files). Always 0.
     +---+---+---+---+---+---+---+---+
 
 
